@@ -1,0 +1,258 @@
+{
+ "design": "lcdratio32_a1_v1",
+ "build": "a1_400",
+ "title": "A1 4.00: rear screen and viewfinder show the open-gate live view at 3:2 (4:3 panels): the letterbox of a 16:9 picture is given the height width x 2/3, and the frame widgets expect the live view there",
+ "kind": "ram_words",
+ "artifact": "cpapp-b.bin 4.00 (ILCE-1), its loaded image in coprocessor RAM: the words are in the file, the change is made in RAM only",
+ "artifact_sha256": "5c8528f46f5a8aa49179089c82b5944ef6b260a859e30a93f53a9b46c4208b12",
+ "generated_by": "build/build_lcd_a1.py",
+ "ported_from": {
+  "design": "lcdratio32_s3_v1",
+  "build": "a7s3_501",
+  "status": "works on an A7S III (ninth test, 2026-11-22) and, in the FX3's form, on two FX3s"
+ },
+ "summary": {
+  "sites": 14,
+  "bytes": 56,
+  "panel": "rear LCD and viewfinder as 4:3 panels (panel code 0): EXPECTED, not read; Sony's dot counts are the A7S III's (1,440,000 = 800 x 600 x 3; 9,437,184 = 2048 x 1536 x 3), whose type bytes read 2 / 2",
+  "picture": "16:9 live view (picture code 2), which in the open-gate state holds the whole 3:2 sensor area squeezed",
+  "ratio_stock": "9/16",
+  "ratio_new": "2/3",
+  "frame_rectangle_stock": [
+   0,
+   60,
+   640,
+   360
+  ],
+  "frame_rectangle_new": [
+   0,
+   26,
+   640,
+   428
+  ],
+  "goes_with": [
+   "an A1 open-gate state whose live view is a 16:9 frame holding the whole 3:2 area (as the A7S III's)",
+   "lcdcycle_a1_v1",
+   "lcdfill_a1_v1 (the 3:2-panel form; no word in common, may be applied beside this one)"
+  ]
+ },
+ "while_applied": "every 16:9 picture on the rear screen and in the viewfinder is shown at 3:2 (other movie formats look squeezed there); HDMI is unchanged",
+ "sites": [
+  {
+   "ram_address": "0x1e5a70",
+   "old": "4ff0090e",
+   "new": "4ff0020e",
+   "note": "picture-ratio function, 16:9 picture: `moveq.w lr, #9` to `#2` (the numerator of height = width x n / d) [A7S III 0x1e4f98]"
+  },
+  {
+   "ram_address": "0x1e5a74",
+   "old": "08bf1020",
+   "new": "08bf0320",
+   "note": "picture-ratio function, 16:9 picture: `it eq; moveq r0, #16` to `#3` (the denominator). With 2 and 3 the function adds 3 to the width first, as for its own 3:2 pictures: 640 wide gives 428 high [A7S III 0x1e4f9c]"
+  },
+  {
+   "ram_address": "0xd8b85c",
+   "old": "00003c00",
+   "new": "00001a00",
+   "note": "cpActAfWindow (focus area frames), check 0x128530, the rear output on a 4:3 panel (the expected one): expected live-view rectangle for a 16:9 picture, x, y: (0, 60, 640, 360) to (0, 26, 640, 428) [A7S III 0xd4d75c]"
+  },
+  {
+   "ram_address": "0xd8b860",
+   "old": "80026801",
+   "new": "8002ac01",
+   "note": "cpActAfWindow (focus area frames), check 0x128530, the rear output on a 4:3 panel (the expected one): expected live-view rectangle for a 16:9 picture, w, h: (0, 60, 640, 360) to (0, 26, 640, 428) [A7S III 0xd4d760]"
+  },
+  {
+   "ram_address": "0xd8b8ac",
+   "old": "00003c00",
+   "new": "00001a00",
+   "note": "cpActAfWindow (focus area frames), check 0x128530, the viewfinder (4:3): expected live-view rectangle for a 16:9 picture, x, y: (0, 60, 640, 360) to (0, 26, 640, 428) [A7S III 0xd4d7ac]"
+  },
+  {
+   "ram_address": "0xd8b8b0",
+   "old": "80026801",
+   "new": "8002ac01",
+   "note": "cpActAfWindow (focus area frames), check 0x128530, the viewfinder (4:3): expected live-view rectangle for a 16:9 picture, w, h: (0, 60, 640, 360) to (0, 26, 640, 428) [A7S III 0xd4d7b0]"
+  },
+  {
+   "ram_address": "0xd8b8d4",
+   "old": "00003c00",
+   "new": "00001a00",
+   "note": "cpActAfWindowRemoteSend (the same frames for a remote viewer), check 0x128d50, the rear output on a 4:3 panel (the expected one): expected live-view rectangle for a 16:9 picture, x, y: (0, 60, 640, 360) to (0, 26, 640, 428) [A7S III 0xd4d7d4]"
+  },
+  {
+   "ram_address": "0xd8b8d8",
+   "old": "80026801",
+   "new": "8002ac01",
+   "note": "cpActAfWindowRemoteSend (the same frames for a remote viewer), check 0x128d50, the rear output on a 4:3 panel (the expected one): expected live-view rectangle for a 16:9 picture, w, h: (0, 60, 640, 360) to (0, 26, 640, 428) [A7S III 0xd4d7d8]"
+  },
+  {
+   "ram_address": "0xd8b924",
+   "old": "00003c00",
+   "new": "00001a00",
+   "note": "cpActAfWindowRemoteSend (the same frames for a remote viewer), check 0x128d50, the viewfinder (4:3): expected live-view rectangle for a 16:9 picture, x, y: (0, 60, 640, 360) to (0, 26, 640, 428) [A7S III 0xd4d824]"
+  },
+  {
+   "ram_address": "0xd8b928",
+   "old": "80026801",
+   "new": "8002ac01",
+   "note": "cpActAfWindowRemoteSend (the same frames for a remote viewer), check 0x128d50, the viewfinder (4:3): expected live-view rectangle for a 16:9 picture, w, h: (0, 60, 640, 360) to (0, 26, 640, 428) [A7S III 0xd4d828]"
+  },
+  {
+   "ram_address": "0xd8b94c",
+   "old": "00003c00",
+   "new": "00001a00",
+   "note": "cpActTrackingFrame (tracking and face frames), check 0x1296f8, the rear output on a 4:3 panel (the expected one): expected live-view rectangle for a 16:9 picture, x, y: (0, 60, 640, 360) to (0, 26, 640, 428) [A7S III 0xd4d84c]"
+  },
+  {
+   "ram_address": "0xd8b950",
+   "old": "80026801",
+   "new": "8002ac01",
+   "note": "cpActTrackingFrame (tracking and face frames), check 0x1296f8, the rear output on a 4:3 panel (the expected one): expected live-view rectangle for a 16:9 picture, w, h: (0, 60, 640, 360) to (0, 26, 640, 428) [A7S III 0xd4d850]"
+  },
+  {
+   "ram_address": "0xd8b99c",
+   "old": "00003c00",
+   "new": "00001a00",
+   "note": "cpActTrackingFrame (tracking and face frames), check 0x1296f8, the viewfinder (4:3): expected live-view rectangle for a 16:9 picture, x, y: (0, 60, 640, 360) to (0, 26, 640, 428) [A7S III 0xd4d89c]"
+  },
+  {
+   "ram_address": "0xd8b9a0",
+   "old": "80026801",
+   "new": "8002ac01",
+   "note": "cpActTrackingFrame (tracking and face frames), check 0x1296f8, the viewfinder (4:3): expected live-view rectangle for a 16:9 picture, w, h: (0, 60, 640, 360) to (0, 26, 640, 428) [A7S III 0xd4d8a0]"
+  }
+ ],
+ "guards": [
+  {
+   "ram_address": "0x1e5a3c",
+   "bytes": "80b56f46d7f810c0052b38d84ff0030e",
+   "note": "first 16 bytes of the picture-ratio function, as in the file"
+  },
+  {
+   "ram_address": "0x1e5a60",
+   "bytes": "f8684ff0640e10f001004ff0eb0008bf",
+   "note": "the 16 bytes before the constants: the flag test and the 100/235 case, as in the file"
+  },
+  {
+   "ram_address": "0x1e5a78",
+   "bytes": "07e001204ff0010e03e04ff0870e4ff4",
+   "note": "the 16 bytes after the constants, as in the file"
+  },
+  {
+   "ram_address": "0x1e5700",
+   "bytes": "02468a4201d1002070470020052918d8",
+   "note": "first 16 bytes of the fit-mode function, as in the file"
+  },
+  {
+   "ram_address": "0x1e5750",
+   "bytes": "03000000",
+   "note": "fit mode for a 16:9 picture on a 4:3 panel: 3 letterbox (what makes the constants count)"
+  },
+  {
+   "ram_address": "0xd8b854",
+   "bytes": "6a000000ac01ac01",
+   "note": "the entry before (1:1 picture), as in the file"
+  },
+  {
+   "ram_address": "0xd8b864",
+   "bytes": "0000470080025201",
+   "note": "the entry after (17:9 picture: 0, 71, 640, 338), as in the file"
+  },
+  {
+   "ram_address": "0xd8b8a4",
+   "bytes": "6a001a00ac01ac01",
+   "note": "the entry before (1:1 picture), as in the file"
+  },
+  {
+   "ram_address": "0xd8b8b4",
+   "bytes": "0000470080025201",
+   "note": "the entry after (17:9 picture: 0, 71, 640, 338), as in the file"
+  },
+  {
+   "ram_address": "0xd8b8cc",
+   "bytes": "6a000000ac01ac01",
+   "note": "the entry before (1:1 picture), as in the file"
+  },
+  {
+   "ram_address": "0xd8b8dc",
+   "bytes": "0000470080025201",
+   "note": "the entry after (17:9 picture: 0, 71, 640, 338), as in the file"
+  },
+  {
+   "ram_address": "0xd8b91c",
+   "bytes": "6a001a00ac01ac01",
+   "note": "the entry before (1:1 picture), as in the file"
+  },
+  {
+   "ram_address": "0xd8b92c",
+   "bytes": "0000470080025201",
+   "note": "the entry after (17:9 picture: 0, 71, 640, 338), as in the file"
+  },
+  {
+   "ram_address": "0xd8b944",
+   "bytes": "6a000000ac01ac01",
+   "note": "the entry before (1:1 picture), as in the file"
+  },
+  {
+   "ram_address": "0xd8b954",
+   "bytes": "0000470080025201",
+   "note": "the entry after (17:9 picture: 0, 71, 640, 338), as in the file"
+  },
+  {
+   "ram_address": "0xd8b994",
+   "bytes": "6a001a00ac01ac01",
+   "note": "the entry before (1:1 picture), as in the file"
+  },
+  {
+   "ram_address": "0xd8b9a4",
+   "bytes": "0000470080025201",
+   "note": "the entry after (17:9 picture: 0, 71, 640, 338), as in the file"
+  }
+ ],
+ "word_regions": {
+  "FIT": [
+   "0x1e5a70",
+   "0x1e5a78"
+  ],
+  "FRAMES": [
+   [
+    "0xd8b844",
+    "0xd8b8bc"
+   ],
+   [
+    "0xd8b8bc",
+    "0xd8b934"
+   ],
+   [
+    "0xd8b934",
+    "0xd8b9ac"
+   ]
+  ],
+  "guard_only": [
+   [
+    "0x1e5700",
+    "0x1e5794"
+   ],
+   [
+    "0x1e5a3c",
+    "0x1e5b3e"
+   ]
+  ],
+  "note": "for a helper header in the gen_*_write.py WORD_REGIONS form (helper_a1m2 reads these keys): sites only inside FIT (here: the two constant words) and FRAMES; a guard may also lie in the fit-mode function with its tables or in the picture-ratio function"
+ },
+ "checked_against": [
+  "cpapp-b.bin 4.00: every site and guard byte",
+  "cpapp-b.bin 5.01 (A7S III): the fit function, the picture-ratio function and the three frame tables byte for byte; lcdratio32_s3_v1.json: the same old and new words and the same guard bytes, in the same order",
+  "table loads ['0x128644', '0x128e18', '0x12985a'], column map 0xb7d460 = 2,1,0,3,0,3,0,4",
+  "emulated: build/emu_lcd_a1.py (the A1's own fit function, picture-ratio function and frame check 0x128530)"
+ ],
+ "not_checked": [
+  "on a camera: nothing of this design has run on an A1",
+  "the panel-type bytes 0x1585f60 (rear) and 0x1586090 (viewfinder): RAM, filled from the body's adjustment data; expected 2 / 2 (4:3). A dump of page 0x1585000 and 0x1586000 reads them",
+  "which table row the rear panel's widgets use (0x128530: panel query 0x59beb2 = 0 -> row 0, else row 1; rows 0 and 2 are set here, row 1 by lcdfill_a1_v1)",
+  "that the open-gate live view of the A1 port is a 16:9 frame (picture code 2) holding the whole 3:2 area",
+  "the remote-send (0x128d50) and tracking (0x1296f8) checks were not emulated (same tables and edits; only 0x128530 was run)",
+  "that the picture-ratio flag (bit 0 of its 4th argument; 1 selects 100/235) is 0 in the open-gate state, as on the A7S III"
+ ]
+}

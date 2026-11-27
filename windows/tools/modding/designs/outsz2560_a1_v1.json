@@ -1,0 +1,208 @@
+{
+ "design": "outsz2560_a1_v1",
+ "build": "a1_400",
+ "camera": "ILCE-1 (A1), firmware 4.00",
+ "title": "Output size of the stock 4K size class: 3840x2160 to 3840x2560, in the coprocessor's movie size table (RAM) (A1 4.00 port)",
+ "kind": "ram_words",
+ "artifact": "cpapp-b.bin, RAM only: these bytes are not in the file",
+ "emulated_image_sha256": "5c8528f46f5a8aa49179089c82b5944ef6b260a859e30a93f53a9b46c4208b12",
+ "generated_by": "build/build_ram_words_a1.py",
+ "ported_from": {
+  "design": "outsz2560_v1",
+  "build": "a7iv_602",
+  "also_as": "outsz2560_s3_v1 (a7s3_501, the same set-up function relinked), outsz2560_a1m2_v1 (a1m2_400, another form of the set-up)"
+ },
+ "status": "addresses from emulating and reading the A1's own code; never read or written on an A1. The same word change (outsz2560_v1) works on the A7 IV (requests 26 to 29, F688, F698, F700) and, as outsz2560_s3_v1, on the A7S III and FX3 (the A1's set-up and reader are those bodies' functions relinked)",
+ "table": "movie size table 0x14b7714 (base 0x14b76c8 + 0x4c; 0x4224d4 fills it; the reader 0x43d85c, tbh 0x43d922 case 3, loads base + 0x84 = 0x14b774c)",
+ "summary": {
+  "sites": 1,
+  "bytes": 4,
+  "output_size": [
+   3840,
+   2560
+  ],
+  "picture_bytes_at_format_code_2": 12288000,
+  "stock_output_unit_bytes": 13271040,
+  "goes_with": [
+   "the A1 sensor-side design (ogsq_a1_v1 or ogh2880_a1_v1)",
+   "the A1 encoder-side design (3840 x 2560)"
+  ]
+ },
+ "emulated": {
+  "function": "0x4224d4",
+  "bytes": 904,
+  "base": "0x14b76c8",
+  "table": "0x14b7714",
+  "stores_into_block": 98,
+  "entries_equal_a7s3_501": true,
+  "entries": [
+   [
+    1920,
+    1080,
+    "0x296"
+   ],
+   [
+    1440,
+    540,
+    "0x296"
+   ],
+   [
+    7680,
+    4320,
+    "0x49e"
+   ],
+   [
+    7680,
+    4320,
+    "0x43f"
+   ],
+   [
+    4096,
+    2160,
+    "0x43e"
+   ],
+   [
+    4096,
+    2160,
+    "0x2d9"
+   ],
+   [
+    3840,
+    2160,
+    "0x43e"
+   ],
+   [
+    3840,
+    2160,
+    "0x2d9"
+   ],
+   [
+    2048,
+    1080,
+    "0x43e"
+   ],
+   [
+    2048,
+    1080,
+    "0x295"
+   ],
+   [
+    1920,
+    1080,
+    "0x43e"
+   ],
+   [
+    1920,
+    1080,
+    "0x295"
+   ],
+   [
+    1920,
+    1080,
+    "0x43e"
+   ],
+   [
+    1920,
+    1080,
+    "0x4fa"
+   ],
+   [
+    1920,
+    1080,
+    "0x43e"
+   ],
+   [
+    1440,
+    1080,
+    "0x295"
+   ]
+  ],
+  "reader": {
+   "function": "0x43d85c",
+   "caller": "0x44205c",
+   "switch": "0x43d922",
+   "case_3_code": "0x43d964",
+   "case_3_loads": "0x14b774c",
+   "cases_that_load_an_entry": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "their_entry_offsets": [
+    "0x18",
+    "0x28",
+    "0x38",
+    "0x48",
+    "0x58",
+    "0x78",
+    "0x88",
+    "0xa8",
+    "0x98",
+    "0xb8",
+    "0xc8"
+   ],
+   "a7s3_501_switch": "0x426812",
+   "a7s3_501_case_3_loads": "0x13ec2e4",
+   "a7iv_602_switch": "0x44566a",
+   "a7iv_602_case_3_loads": "0x143c7bc",
+   "every_load_of_base_plus_0x84": [
+    "0x43d96c"
+   ]
+  },
+  "output_buffer_id_0x2d9_units": [
+   13271040,
+   13271040,
+   13271040,
+   13271040,
+   13271040,
+   13271040,
+   13271040,
+   13271040,
+   13271040,
+   13271040,
+   13271040
+  ]
+ },
+ "sites": [
+  {
+   "ram_address": "0x14b774c",
+   "old": "000f7008",
+   "new": "000f000a",
+   "note": "the second 3840x2160 entry (output width and height; size class 3, as on the A7 IV and A7S III) [A7 IV 0x143c7bc, A7S III 0x13ec2e4, A1 II 0x19384d0]"
+  }
+ ],
+ "guards": [
+  {
+   "ram_address": "0x14b7744",
+   "bytes": "000f70083e040000",
+   "note": "the entry before: 3840, 2160, memory id 0x43e [A7 IV 0x143c7b4, A7S III 0x13ec2dc, A1 II 0x19384c8]"
+  },
+  {
+   "ram_address": "0x14b7750",
+   "bytes": "d9020000",
+   "note": "this entry's memory id, 0x2d9 [A7 IV 0x143c7c0, A7S III 0x13ec2e8, A1 II 0x19384d4]"
+  }
+ ],
+ "precondition": "a movie mode has run its size set-up (on the A7S III the table is zero before, and the guards then refuse); write it with the camera in stills, as on the A7 IV",
+ "restore": "write the old word back, or cold boot (the set-up fills the table again)",
+ "checked_against": [
+  "build/emu_size_table.py a1_400 (the A1's set-up run alone; entries equal the A7S III's)",
+  "the tbh switches of the A1 (0x43d922), A7S III (0x426812) and A7 IV (0x44566a) readers, decoded from the files: every case that loads an entry picks the same one",
+  "the A1's DmmCfg.bin: id 0x2d9 = 11 x 13,271,040 bytes",
+  "build/emu_rcinput_a1.py (the reader run alone: output 3840x2560 with this word; first-scaler size always the records')"
+ ],
+ "not_shown": [
+  "anything on an A1",
+  "the A1's format code in 4K (2 on the A7 IV camera, request 25; at code 3 a 3840x2560 picture would need 14,745,600 bytes, more than the 13,271,040-byte unit)",
+  "what the table holds on a camera: the emulation runs the set-up with zeroed state (on the A7S III camera class 0 held 2048x1364, the stills live view, and classes 1 to 7 were as emulated)",
+  "that the 4K movie request has +0x1c = 0 on the A1: for other values the reader limits the output to the first-scaler size (3840x2430 with the squeeze design; build/emu_rcinput_a1.py). The A7S III and FX3, same code, record 3840x2560 over a 2,392-row first-scaler picture"
+ ]
+}

@@ -1,0 +1,1516 @@
+{
+ "design": "lcdcycle_a1_v1",
+ "title": "A1 4.00: C3 steps the rear-screen and viewfinder preview 3:2 -> 2:1 -> 2.25:1 -> 2.4:1 in movie mode and keeps the focus frames: the picture-ratio constants, the 3:2 panel's fit word and the frame widgets' expected rectangle, written from appFw",
+ "generated_by": "build/build_lcdcycle_a1.py",
+ "library": "appFw.so",
+ "artifact_sha256": {
+  "appFw.so": "3363623b38b6b90432ca21ba11278a8fde21023c634a9ac19058986037683323"
+ },
+ "coprocessor_image_sha256": "5c8528f46f5a8aa49179089c82b5944ef6b260a859e30a93f53a9b46c4208b12",
+ "build": "a1_400",
+ "ported_from": "lcdcycle_s3_v3 (A7S III 5.01; v2 works on that camera, 2026-11-22; the same routine works on the FX3): states = the picture-ratio constants. Added for a 3:2 rear panel, from lcdcycle_a1m2_v1 / lcdcycle_v7 (A7 IV; works there, F969): the fit word line and the tables' row 1, with the split-entry rule of lcdcycle_s3_v1",
+ "write_order": "the patches in the listed order to apply (cave, then the hook); the reverse order to put back",
+ "trigger": "0x2150006",
+ "triggers": {
+  "0x2150006": "EVENT_INPUT_KEY_TACT_CUSTOM3_ON (C3, as on the A7 IV / A7S III)"
+ },
+ "ignored_event": "0x20f00bc",
+ "calls": {
+  "appfw_dlsym": "0x1362720",
+  "appfw_system_mode": "0x2438c0c",
+  "appfw_vdf_layout": "0x2e9c480"
+ },
+ "cave": {
+  "from": "0x47aa790",
+  "bytes": 1856,
+  "zero_bytes_end": "0x47aa890",
+  "page_end": "0x47ab000",
+  "inside_zero_bytes": false,
+  "region": "first segment's last page, after the segment's file bytes",
+  "region_end": "0x47ab000",
+  "segment_end": "0x47aa784",
+  "mapping_bytes": "0x47ab000",
+  "available_bytes": 2160,
+  "second_segment_file_offset": "0x47aa890",
+  "second_segment_address": "0x47ba890",
+  "old_bytes": "zero up to 0x47aa890 (the gap between the two segments in the file); from there the file bytes of the second segment's start (.init_array ...), which the program addresses only at file offset + 0x10000 through that segment's own rw mapping. The same kind of cave as the A7S III's lcdcycle_s3 (runs on that camera), not a wholly zero one",
+  "mapping": "PT_LOAD 0: offset 0, address 0, file size = memory size 0x47aa784, r-x, so the loader maps the file's pages 0..0x47ab000 there; inferred from the ELF header (on the A7S III the tester's dump showed the r-xp mapping of the same layout ending at the page end). Not seen on an A1"
+ },
+ "step_routine": "build/lcdcycle_a1/step.c at 0x47aa7e0 (1772 bytes)",
+ "stub_bytes": 80,
+ "lines": [
+  {
+   "name": "B",
+   "line": "0x1e5a40",
+   "first_site_word": "0x1e5a70",
+   "words": 2,
+   "guards": 3,
+   "candidates": 5
+  },
+  {
+   "name": "A",
+   "line": "0x1e5740",
+   "first_site_word": "0x1e5754",
+   "words": 1,
+   "guards": 4,
+   "candidates": 4
+  },
+  {
+   "name": "T0",
+   "line": "0xd8b840",
+   "first_site_word": "0xd8b85c",
+   "words": 2,
+   "guards": 4,
+   "candidates": 5
+  },
+  {
+   "name": "T1",
+   "line": "0xd8b880",
+   "first_site_word": "0xd8b884",
+   "words": 2,
+   "guards": 4,
+   "candidates": 5
+  },
+  {
+   "name": "T2",
+   "line": "0xd8b880",
+   "first_site_word": "0xd8b8ac",
+   "words": 2,
+   "guards": 4,
+   "candidates": 5
+  },
+  {
+   "name": "T3",
+   "line": "0xd8b8c0",
+   "first_site_word": "0xd8b8d4",
+   "words": 2,
+   "guards": 4,
+   "candidates": 5
+  },
+  {
+   "name": "T4a",
+   "line": "0xd8b8c0",
+   "first_site_word": "0xd8b8fc",
+   "words": 1,
+   "guards": 4,
+   "candidates": 5
+  },
+  {
+   "name": "T4b",
+   "line": "0xd8b900",
+   "first_site_word": "0xd8b900",
+   "words": 1,
+   "guards": 4,
+   "candidates": 5
+  },
+  {
+   "name": "T5",
+   "line": "0xd8b900",
+   "first_site_word": "0xd8b924",
+   "words": 2,
+   "guards": 4,
+   "candidates": 5
+  },
+  {
+   "name": "T6",
+   "line": "0xd8b940",
+   "first_site_word": "0xd8b94c",
+   "words": 2,
+   "guards": 4,
+   "candidates": 5
+  },
+  {
+   "name": "T7",
+   "line": "0xd8b940",
+   "first_site_word": "0xd8b974",
+   "words": 2,
+   "guards": 4,
+   "candidates": 5
+  },
+  {
+   "name": "T8",
+   "line": "0xd8b980",
+   "first_site_word": "0xd8b99c",
+   "words": 2,
+   "guards": 4,
+   "candidates": 5
+  }
+ ],
+ "cycle": [
+  "3:2",
+  "2:1",
+  "2.25:1",
+  "2.4:1"
+ ],
+ "states": {
+  "3:2": {
+   "for": "normal lenses",
+   "height": "width x 2/3",
+   "constants": [
+    "0xe02f04f",
+    "0x2003bf08"
+   ],
+   "fit_word_3x2_panel": "0x0",
+   "frame_rectangle": [
+    0,
+    26,
+    640,
+    428
+   ],
+   "frame_rectangle_3x2_panel": [
+    0,
+    0,
+    640,
+    480
+   ],
+   "on_an_800x600_panel": "534 rows from row 33, 1.498 : 1"
+  },
+  "2:1": {
+   "for": "1.33x anamorphic",
+   "height": "width x 1/2",
+   "constants": [
+    "0xe01f04f",
+    "0x2002bf08"
+   ],
+   "fit_word_3x2_panel": "0x3",
+   "frame_rectangle": [
+    0,
+    80,
+    640,
+    320
+   ],
+   "frame_rectangle_3x2_panel": [
+    0,
+    60,
+    640,
+    360
+   ],
+   "on_an_800x600_panel": "400 rows from row 100, 2.000 : 1"
+  },
+  "2.25:1": {
+   "for": "1.5x anamorphic",
+   "height": "width x 4/9",
+   "constants": [
+    "0xe04f04f",
+    "0x2009bf08"
+   ],
+   "fit_word_3x2_panel": "0x3",
+   "frame_rectangle": [
+    0,
+    98,
+    640,
+    284
+   ],
+   "frame_rectangle_3x2_panel": [
+    0,
+    80,
+    640,
+    320
+   ],
+   "on_an_800x600_panel": "354 rows from row 123, 2.260 : 1"
+  },
+  "2.4:1": {
+   "for": "1.6x anamorphic",
+   "height": "width x 5/12",
+   "constants": [
+    "0xe05f04f",
+    "0x200cbf08"
+   ],
+   "fit_word_3x2_panel": "0x3",
+   "frame_rectangle": [
+    0,
+    107,
+    640,
+    266
+   ],
+   "frame_rectangle_3x2_panel": [
+    0,
+    90,
+    640,
+    300
+   ],
+   "on_an_800x600_panel": "332 rows from row 134, 2.410 : 1"
+  },
+  "16:9 (stock)": {
+   "for": "the camera's own 4K standby picture",
+   "height": "width x 9/16",
+   "constants": [
+    "0xe09f04f",
+    "0x2010bf08"
+   ],
+   "fit_word_3x2_panel": "0x3",
+   "frame_rectangle": [
+    0,
+    60,
+    640,
+    360
+   ],
+   "frame_rectangle_3x2_panel": [
+    0,
+    38,
+    640,
+    404
+   ],
+   "on_an_800x600_panel": "450 rows from row 75, 1.778 : 1"
+  }
+ },
+ "frame_rectangles": {
+  "entries": [
+   "0xd8b85c",
+   "0xd8b884",
+   "0xd8b8ac",
+   "0xd8b8d4",
+   "0xd8b8fc",
+   "0xd8b924",
+   "0xd8b94c",
+   "0xd8b974",
+   "0xd8b99c"
+  ],
+  "rows": [
+   0,
+   1,
+   2,
+   0,
+   1,
+   2,
+   0,
+   1,
+   2
+  ],
+  "note": "{x, y, w, h} u16 in a 640x480 grid, column 3 (16:9 picture) of the three tables; rows 0 (rear output, 4:3 panel) and 2 (viewfinder) take frame_rectangle, row 1 (rear output, 3:2 panel) frame_rectangle_3x2_panel; the widgets accept 5 units either way. The entry 0xd8b8fc (row 1 of the second table) lies across two 64-byte lines: both halves or neither. build/emu_lcd_a1.py runs the A1's own picture-ratio function with each state's words and its frame check 0x128530 against these entries"
+ },
+ "checked_in_files": {
+  "system_mode_field": "+0xd500 (A7 IV +0xd798, A7S III +0xd798, A1 II +0xd508)",
+  "dlsym_got": "0x509fb90",
+  "frame_widget_table_loads": [
+   "0x128644",
+   "0x128e18",
+   "0x12985a"
+  ],
+  "event_read": "0x1b64bf4",
+  "vdf_layout_lock_id": "0x1e",
+  "vdf_layout_detail": "0x2ec6874",
+  "event_records": {
+   "0x2150000": [
+    "0x4d802e8",
+    "EVENT_INPUT_KEY_TACT_CUSTOM_ON"
+   ],
+   "0x2150003": [
+    "0x4d80318",
+    "EVENT_INPUT_KEY_TACT_CUSTOM2_ON"
+   ],
+   "0x2150006": [
+    "0x4d80348",
+    "EVENT_INPUT_KEY_TACT_CUSTOM3_ON"
+   ],
+   "0x2150007": [
+    "0x4d80358",
+    "EVENT_INPUT_KEY_TACT_CUSTOM3_OFF"
+   ],
+   "0x2150008": [
+    "0x4d80368",
+    "EVENT_INPUT_KEY_TACT_CUSTOM3_REPEAT"
+   ],
+   "0x2150009": [
+    "0x4d80378",
+    "EVENT_INPUT_KEY_TACT_CUSTOM5_ON"
+   ],
+   "0x215000c": [
+    "0x4d803a8",
+    "EVENT_INPUT_KEY_TACT_CUSTOM6_ON"
+   ],
+   "0x20f00bc": [
+    "0x4d7f948",
+    "EVENT_FUNC_CUSTOM_NOT_SET_ON"
+   ]
+  }
+ },
+ "goes_with": [
+  "an A1 open-gate state whose live view is a 16:9 frame holding the whole 3:2 area (as the A7S III's)",
+  "lcdratio32_a1_v1 and / or lcdfill_a1_v1 (they set the 3:2 state without a press; without them the first press does)"
+ ],
+ "not_checked": [
+  "on a camera: nothing of this design has run on an A1",
+  "that the key labelled C3 sends 0x2150006 (the name record and id are the A7 IV's and the A7S III's, where C3 = 0x2150006 was seen on the cameras; the A1's table has CUSTOM, CUSTOM2, CUSTOM3, CUSTOM5 and CUSTOM6 and the body has C1-C4)",
+  "that system mode 3 is movie on this camera (the accessor is found by call position; its field offset differs from the A7 IV's)",
+  "that dlsym(RTLD_DEFAULT) finds libsencore's three functions in im.elf (the names are exported by this build's libsencore.so)",
+  "that the r-x mapping of appFw.so holds the cave's page whole on an A1 (ELF header; seen on the A7S III)",
+  "the panel-type bytes 0x1585f60 / 0x1586090 and which table row the rear panel's widgets use (all three rows are kept in step)",
+  "the remote-send (0x128d50) and tracking (0x1296f8) widgets' checks were not emulated (same tables and rectangles)",
+  "that the picture-ratio flag (bit 0 of its fourth argument; 1 selects 100/235) is 0 in the open-gate state, as on the A7S III",
+  "the time a press takes: 38 coprocessor transfers of 64 bytes (lcdcycle_s3_v3: 22)"
+ ],
+ "note": "put back (level 20) removes the code; the coprocessor words stay in the state last chosen until the camera clears its RAM. In movie mode the C3 key's assigned function no longer runs (the press is turned into the ignored event EVENT_FUNC_CUSTOM_NOT_SET_ON); in stills and playback C3 is normal. C3's release and repeat events (0x2150007 / 0x2150008) are not touched",
+ "patches": [
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa790",
+   "va": "0x47aa790",
+   "old": "00000000000000000000000000000000",
+   "new": "300840b9d1008052b142a0721f02116b",
+   "code": true,
+   "note": "cave bytes 0x47aa790-0x47aa7a0 (zero in the file)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa7a0",
+   "va": "0x47aa7a0",
+   "old": "00000000000000000000000000000000",
+   "new": "c1010054fd7bbca9fd030091e00701a9",
+   "code": true,
+   "note": "cave bytes 0x47aa7a0-0x47aa7b0 (zero in the file)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa7b0",
+   "va": "0x47aa7b0",
+   "old": "00000000000000000000000000000000",
+   "new": "e20f02a90b000094f003002ae20f42a9",
+   "code": true,
+   "note": "cave bytes 0x47aa7b0-0x47aa7c0 (zero in the file)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa7c0",
+   "va": "0x47aa7c0",
+   "old": "00000000000000000000000000000000",
+   "new": "e00741a99000003491178052f141a072",
+   "code": true,
+   "note": "cave bytes 0x47aa7c0-0x47aa7d0 (zero in the file)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa7d0",
+   "va": "0x47aa7d0",
+   "old": "00000000000000000000000000000000",
+   "new": "310800b9fd7bc4a8ff0312d1b5e84e17",
+   "code": true,
+   "note": "cave bytes 0x47aa7d0-0x47aa7e0 (zero in the file)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa7e0",
+   "va": "0x47aa7e0",
+   "old": "00000000000000000000000000000000",
+   "new": "ffc302d1fe3300f9fa6707a9f85f08a9",
+   "code": true,
+   "note": "cave bytes 0x47aa7e0-0x47aa7f0 (zero in the file)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa7f0",
+   "va": "0x47aa7f0",
+   "old": "00000000000000000000000000000000",
+   "new": "f65709a9f44f0aa905397297080040b9",
+   "code": true,
+   "note": "cave bytes 0x47aa7f0-0x47aa800 (zero in the file)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa800",
+   "va": "0x47aa800",
+   "old": "00000000000000000000000000000000",
+   "new": "1f0d0071e10f00541f2003d561220010",
+   "code": true,
+   "note": "cave bytes 0x47aa800-0x47aa810 (zero in the file)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa810",
+   "va": "0x47aa810",
+   "old": "00000000000000000000000000000000",
+   "new": "e0031faac3df2e97f40300aa01000090",
+   "code": true,
+   "note": "cave bytes 0x47aa810-0x47aa820 (zero in the file)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa820",
+   "va": "0x47aa820",
+   "old": "00000000000000000000000000000000",
+   "new": "21a03191e0031faabedf2e97f30300aa",
+   "code": true,
+   "note": "cave bytes 0x47aa820-0x47aa830 (zero in the file)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa830",
+   "va": "0x47aa830",
+   "old": "00000000000000000000000000000000",
+   "new": "0100009021d43191e0031faab9df2e97",
+   "code": true,
+   "note": "cave bytes 0x47aa830-0x47aa840 (zero in the file)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa840",
+   "va": "0x47aa840",
+   "old": "00000000000000000000000000000000",
+   "new": "e80300aa20008052e82700f9341000b4",
+   "code": true,
+   "note": "cave bytes 0x47aa840-0x47aa850 (zero in the file)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa850",
+   "va": "0x47aa850",
+   "old": "00000000000000000000000000000000",
+   "new": "131000b4e80f00b4e1b3019100008252",
+   "code": true,
+   "note": "cave bytes 0x47aa850-0x47aa860 (zero in the file)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa860",
+   "va": "0x47aa860",
+   "old": "00000000000000000000000000000000",
+   "new": "ff6f00b980023fd6e02b00f9000f00b4",
+   "code": true,
+   "note": "cave bytes 0x47aa860-0x47aa870 (zero in the file)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa870",
+   "va": "0x47aa870",
+   "old": "00000000000000000000000000000000",
+   "new": "08044091aa00c0d2e90300aa1f010aeb",
+   "code": true,
+   "note": "cave bytes 0x47aa870-0x47aa880 (zero in the file)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa880",
+   "va": "0x47aa880",
+   "old": "00000000000000000000000000000000",
+   "new": "f7031f2a480c005428fd62d3080c00b4",
+   "code": true,
+   "note": "cave bytes 0x47aa880-0x47aa890 (zero in the file)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa890",
+   "va": "0x47aa890",
+   "old": "206e4f0100000000f493360100000000",
+   "new": "28154092c80b00b5600c809242008252",
+   "code": true,
+   "note": "cave bytes 0x47aa890-0x47aa8a0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa8a0",
+   "va": "0x47aa8a0",
+   "old": "30943601000000002495360100000000",
+   "new": "0100009021203291080780520202a072",
+   "code": true,
+   "note": "cave bytes 0x47aa8a0-0x47aa8b0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa8b0",
+   "va": "0x47aa8b0",
+   "old": "18d43d01000000001cd43d0100000000",
+   "new": "010000d4a00af8b72a2d4092e8ff8352",
+   "code": true,
+   "note": "cave bytes 0x47aa8b0-0x47aa8c0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa8c0",
+   "va": "0x47aa8c0",
+   "old": "58d43d010000000094d43d0100000000",
+   "new": "f40300aae40300aae0031faa5801080b",
+   "code": true,
+   "note": "cave bytes 0x47aa8c0-0x47aa8d0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa8d0",
+   "va": "0x47aa8d0",
+   "old": "d0d43d010000000088d73d0100000000",
+   "new": "c81b805225cd74920107749262008052",
+   "code": true,
+   "note": "cave bytes 0x47aa8d0-0x47aa8e0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa8e0",
+   "va": "0x47aa8e0",
+   "old": "b4d83d0100000000f8d83d0100000000",
+   "new": "23008052010000d408008292f7031f2a",
+   "code": true,
+   "note": "cave bytes 0x47aa8e0-0x47aa8f0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa8f0",
+   "va": "0x47aa8f0",
+   "old": "40d93d010000000098d93d0100000000",
+   "new": "1f0008ebe8070054f50300aa082c4092",
+   "code": true,
+   "note": "cave bytes 0x47aa8f0-0x47aa900 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa900",
+   "va": "0x47aa900",
+   "old": "b8d93d010000000000da3d0100000000",
+   "new": "880700b5a8020a8be0230191e1031f2a",
+   "code": true,
+   "note": "cave bytes 0x47aa900-0x47aa910 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa910",
+   "va": "0x47aa910",
+   "old": "e0dc3d0100000000ecdd3d0100000000",
+   "new": "0201805223018052e82f00f954000094",
+   "code": true,
+   "note": "cave bytes 0x47aa910-0x47aa920 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa920",
+   "va": "0x47aa920",
+   "old": "44df3d0100000000bce13d0100000000",
+   "new": "1f100071f7031f2ac80500541f080071",
+   "code": true,
+   "note": "cave bytes 0x47aa920-0x47aa930 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa930",
+   "va": "0x47aa930",
+   "old": "50e23d010000000098e23d0100000000",
+   "new": "e203002ae1031f2af687801ae0230191",
+   "code": true,
+   "note": "cave bytes 0x47aa930-0x47aa940 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa940",
+   "va": "0x47aa940",
+   "old": "68083e010000000080133e0100000000",
+   "new": "e303162a4a0000941f240071f7031f2a",
+   "code": true,
+   "note": "cave bytes 0x47aa940-0x47aa950 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa950",
+   "va": "0x47aa950",
+   "old": "cc143e010000000068153e0100000000",
+   "new": "80040054e02301912100805202018052",
+   "code": true,
+   "note": "cave bytes 0x47aa950-0x47aa960 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa960",
+   "va": "0x47aa960",
+   "old": "e8153e010000000024163e0100000000",
+   "new": "e303162a4200009457008052f9008052",
+   "code": true,
+   "note": "cave bytes 0x47aa960-0x47aa970 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa970",
+   "va": "0x47aa970",
+   "old": "0c173e010000000094173e0100000000",
+   "new": "e0230191ff1a007121020054e1008052",
+   "code": true,
+   "note": "cave bytes 0x47aa970-0x47aa980 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa980",
+   "va": "0x47aa980",
+   "old": "b4173e0100000000d0193e0100000000",
+   "new": "0201805223018052fa00805238000094",
+   "code": true,
+   "note": "cave bytes 0x47aa980-0x47aa990 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa990",
+   "va": "0x47aa990",
+   "old": "401a3e0100000000681a3e0100000000",
+   "new": "1f240071e0010054e0230191e103172a",
+   "code": true,
+   "note": "cave bytes 0x47aa990-0x47aa9a0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa9a0",
+   "va": "0x47aa9a0",
+   "old": "ac1b3e0100000000241c3e0100000000",
+   "new": "02018052e303162a310000941f240071",
+   "code": true,
+   "note": "cave bytes 0x47aa9a0-0x47aa9b0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa9b0",
+   "va": "0x47aa9b0",
+   "old": "f01c3e0100000000f42b3e0100000000",
+   "new": "e00a467a3a03971a06000014e103172a",
+   "code": true,
+   "note": "cave bytes 0x47aa9b0-0x47aa9c0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa9c0",
+   "va": "0x47aa9c0",
+   "old": "a02d3e010000000004333e0100000000",
+   "new": "02018052e303162a29000094fa03172a",
+   "code": true,
+   "note": "cave bytes 0x47aa9c0-0x47aa9d0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa9d0",
+   "va": "0x47aa9d0",
+   "old": "d4333e010000000050343e0100000000",
+   "new": "5f2f007157070011c3fcff5437008052",
+   "code": true,
+   "note": "cave bytes 0x47aa9d0-0x47aa9e0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa9e0",
+   "va": "0x47aa9e0",
+   "old": "70353e010000000030363e0100000000",
+   "new": "e00315aa01077492e81a8052010000d4",
+   "code": true,
+   "note": "cave bytes 0x47aa9e0-0x47aa9f0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aa9f0",
+   "va": "0x47aa9f0",
+   "old": "ac363e010000000038373e0100000000",
+   "new": "e00314aa28078052010000d404000014",
+   "code": true,
+   "note": "cave bytes 0x47aa9f0-0x47aaa00 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaa00",
+   "va": "0x47aaa00",
+   "old": "04383e010000000094393e0100000000",
+   "new": "e0031f2a13000014f7031f2ae06f40b9",
+   "code": true,
+   "note": "cave bytes 0x47aaa00-0x47aaa10 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaa10",
+   "va": "0x47aaa10",
+   "old": "fc433e010000000068463e0100000000",
+   "new": "60023fd6d7010034e8031faae9630091",
+   "code": true,
+   "note": "cave bytes 0x47aaa10-0x47aaa20 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaa20",
+   "va": "0x47aaa20",
+   "old": "24523e01000000005c553e0100000000",
+   "new": "3f6928b8081100911fc100f1a1ffff54",
+   "code": true,
+   "note": "cave bytes 0x47aaa20-0x47aaa30 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaa30",
+   "va": "0x47aaa30",
+   "old": "d4573e0100000000605b3e0100000000",
+   "new": "e0630091e1230091ff0b00b9ff0f00b9",
+   "code": true,
+   "note": "cave bytes 0x47aaa30-0x47aaa40 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaa40",
+   "va": "0x47aaa40",
+   "old": "9c5b3e0100000000dc5b3e0100000000",
+   "new": "ff1300b9ff1700b98ec69b9720008052",
+   "code": true,
+   "note": "cave bytes 0x47aaa40-0x47aaa50 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaa50",
+   "va": "0x47aaa50",
+   "old": "745c3e0100000000845d3e0100000000",
+   "new": "f44f4aa9fe3340f9f65749a9f85f48a9",
+   "code": true,
+   "note": "cave bytes 0x47aaa50-0x47aaa60 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaa60",
+   "va": "0x47aaa60",
+   "old": "b85e3e010000000054633e0100000000",
+   "new": "fa6747a9ffc30291c0035fd6fd7bbaa9",
+   "code": true,
+   "note": "cave bytes 0x47aaa60-0x47aaa70 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaa70",
+   "va": "0x47aaa70",
+   "old": "bc633e0100000000dc633e0100000000",
+   "new": "fc6f01a9fa6702a9f85f03a9f65704a9",
+   "code": true,
+   "note": "cave bytes 0x47aaa70-0x47aaa80 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaa80",
+   "va": "0x47aaa80",
+   "old": "586b3e01000000001c6c3e0100000000",
+   "new": "f44f05a9880180521900009039533291",
+   "code": true,
+   "note": "cave bytes 0x47aaa80-0x47aaa90 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaa90",
+   "va": "0x47aaa90",
+   "old": "206d3e0100000000f06e3e0100000000",
+   "new": "2864a89bf703012a1a0840f9f303032a",
+   "code": true,
+   "note": "cave bytes 0x47aaa90-0x47aaaa0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaaa0",
+   "va": "0x47aaaa0",
+   "old": "4c6f3e01000000005c703e0100000000",
+   "new": "f40300aaf603022a150140b91b214039",
+   "code": true,
+   "note": "cave bytes 0x47aaaa0-0x47aaab0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaab0",
+   "va": "0x47aaab0",
+   "old": "60713e01000000009c713e0100000000",
+   "new": "1c2540391d114039181d4039e10315aa",
+   "code": true,
+   "note": "cave bytes 0x47aaab0-0x47aaac0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaac0",
+   "va": "0x47aaac0",
+   "old": "78723e010000000048773e0100000000",
+   "new": "5a0000942001003420018052f44f45a9",
+   "code": true,
+   "note": "cave bytes 0x47aaac0-0x47aaad0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaad0",
+   "va": "0x47aaad0",
+   "old": "c88a3e010000000024943e0100000000",
+   "new": "f65744a9f85f43a9fa6742a9fc6f41a9",
+   "code": true,
+   "note": "cave bytes 0x47aaad0-0x47aaae0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaae0",
+   "va": "0x47aaae0",
+   "old": "f8973e0100000000ac983e0100000000",
+   "new": "fd7bc6a8c0035fd6e903172a88018052",
+   "code": true,
+   "note": "cave bytes 0x47aaae0-0x47aaaf0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaaf0",
+   "va": "0x47aaaf0",
+   "old": "449c3e0100000000709c3e0100000000",
+   "new": "570b1d8b2865a89b0a15403908000090",
+   "code": true,
+   "note": "cave bytes 0x47aaaf0-0x47aab00 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aab00",
+   "va": "0x47aab00",
+   "old": "4c9e3e01000000007c9e3e0100000000",
+   "new": "089134910b091b8b08091c8b5f050071",
+   "code": true,
+   "note": "cave bytes 0x47aab00-0x47aab10 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aab10",
+   "va": "0x47aab10",
+   "old": "009f3e0100000000809f3e0100000000",
+   "new": "4a859f1a6b1100916cc19fb8ec7a6cb8",
+   "code": true,
+   "note": "cave bytes 0x47aab10-0x47aab20 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aab20",
+   "va": "0x47aab20",
+   "old": "ac9f3e0100000000e09f3e0100000000",
+   "new": "6d0140b99f010d6b01fdff544a0500f1",
+   "code": true,
+   "note": "cave bytes 0x47aab20-0x47aab30 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aab30",
+   "va": "0x47aab30",
+   "old": "fca03e0100000000c8a23e0100000000",
+   "new": "6b21009121ffff548b0180521f070071",
+   "code": true,
+   "note": "cave bytes 0x47aab30-0x47aab40 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aab40",
+   "va": "0x47aab40",
+   "old": "80a33e0100000000d4a33e0100000000",
+   "new": "0c7f7ed32965ab9bed03162a2e018052",
+   "code": true,
+   "note": "cave bytes 0x47aab40-0x47aab50 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aab50",
+   "va": "0x47aab50",
+   "old": "f8a63e010000000020a73e0100000000",
+   "new": "ef0308aa2b19403909879f1adf220071",
+   "code": true,
+   "note": "cave bytes 0x47aab50-0x47aab60 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aab60",
+   "va": "0x47aab60",
+   "old": "8ca73e010000000044a83e0100000000",
+   "new": "f10309aaf20317aa44114dfae0030faa",
+   "code": true,
+   "note": "cave bytes 0x47aab60-0x47aab70 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aab70",
+   "va": "0x47aab70",
+   "old": "28a93e01000000007cbc3e0100000000",
+   "new": "f0179f1a414640b8024440b83f00026b",
+   "code": true,
+   "note": "cave bytes 0x47aab70-0x47aab80 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aab80",
+   "va": "0x47aab80",
+   "old": "14bd3e010000000088bd3e0100000000",
+   "new": "10029f1a310600f161ffff541f020071",
+   "code": true,
+   "note": "cave bytes 0x47aab80-0x47aab90 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aab90",
+   "va": "0x47aab90",
+   "old": "00be3e0100000000dcbf3e0100000000",
+   "new": "ef010c8bc0018a1a4a0500911f240071",
+   "code": true,
+   "note": "cave bytes 0x47aab90-0x47aaba0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaba0",
+   "va": "0x47aaba0",
+   "old": "fcbf3e010000000010c23e0100000000",
+   "new": "42014bfac3fdff547f26007100f9ff54",
+   "code": true,
+   "note": "cave bytes 0x47aaba0-0x47aabb0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aabb0",
+   "va": "0x47aabb0",
+   "old": "d4c33e0100000000a4c63e0100000000",
+   "new": "1f240071c0f8ff540a7f131b16492a8b",
+   "code": true,
+   "note": "cave bytes 0x47aabb0-0x47aabc0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aabc0",
+   "va": "0x47aabc0",
+   "old": "740e3f01000000007c0e3f0100000000",
+   "new": "e80317aaea0316aa4b4540b8290500f1",
+   "code": true,
+   "note": "cave bytes 0x47aabc0-0x47aabd0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aabd0",
+   "va": "0x47aabd0",
+   "old": "b80e3f0100000000f40e3f0100000000",
+   "new": "0b4500b8a1ffff54880640a920008052",
+   "code": true,
+   "note": "cave bytes 0x47aabd0-0x47aabe0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aabe0",
+   "va": "0x47aabe0",
+   "old": "440f3f0100000000f8193f0100000000",
+   "new": "e20315aa0308805200013fd6e0f6ff35",
+   "code": true,
+   "note": "cave bytes 0x47aabe0-0x47aabf0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aabf0",
+   "va": "0x47aabf0",
+   "old": "fc193f0100000000cc1a3f0100000000",
+   "new": "e00314aae10315aa0c00009460f6ff35",
+   "code": true,
+   "note": "cave bytes 0x47aabf0-0x47aac00 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aac00",
+   "va": "0x47aac00",
+   "old": "b41b3f0100000000681c3f0100000000",
+   "new": "1f07007108879f1ae94640b8ca4640b8",
+   "code": true,
+   "note": "cave bytes 0x47aac00-0x47aac10 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aac10",
+   "va": "0x47aac10",
+   "old": "1c1d3f010000000068213f0100000000",
+   "new": "3f010a6ba1f5ff54080500f161ffff54",
+   "code": true,
+   "note": "cave bytes 0x47aac10-0x47aac20 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aac20",
+   "va": "0x47aac20",
+   "old": "50263f0100000000242a3f0100000000",
+   "new": "e003132aaaffff17090840f9e8031faa",
+   "code": true,
+   "note": "cave bytes 0x47aac20-0x47aac30 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aac30",
+   "va": "0x47aac30",
+   "old": "a02a3f01000000001c2b3f0100000000",
+   "new": "eaeb03322a6928b8081100911f0101f1",
+   "code": true,
+   "note": "cave bytes 0x47aac30-0x47aac40 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aac40",
+   "va": "0x47aac40",
+   "old": "942b3f0100000000f42b3f0100000000",
+   "new": "a1ffff54040840a9e0031f2a03088052",
+   "code": true,
+   "note": "cave bytes 0x47aac40-0x47aac50 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aac50",
+   "va": "0x47aac50",
+   "old": "502c3f0100000000982c3f0100000000",
+   "new": "80001fd6000000005f5a39646d6d5f61",
+   "code": true,
+   "note": "cave bytes 0x47aac50-0x47aac60 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aac60",
+   "va": "0x47aac60",
+   "old": "182d3f0100000000602d3f0100000000",
+   "new": "6c6c6f636a506a005f5a38646d6d5f66",
+   "code": true,
+   "note": "cave bytes 0x47aac60-0x47aac70 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aac70",
+   "va": "0x47aac70",
+   "old": "e82d3f0100000000d02e3f0100000000",
+   "new": "7265656a0073656e5f646d615f747261",
+   "code": true,
+   "note": "cave bytes 0x47aac70-0x47aac80 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aac80",
+   "va": "0x47aac80",
+   "old": "482f3f0100000000c02f3f0100000000",
+   "new": "6e736665720000002f6465762f6d656d",
+   "code": true,
+   "note": "cave bytes 0x47aac80-0x47aac90 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aac90",
+   "va": "0x47aac90",
+   "old": "fc2f3f010000000050303f0100000000",
+   "new": "00000000405a1e000c03050200060000",
+   "code": true,
+   "note": "cave bytes 0x47aac90-0x47aaca0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaca0",
+   "va": "0x47aaca0",
+   "old": "9c303f0100000000d4333f0100000000",
+   "new": "40571e00050404011018000040b8d800",
+   "code": true,
+   "note": "cave bytes 0x47aaca0-0x47aacb0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aacb0",
+   "va": "0x47aacb0",
+   "old": "5c3a3f01000000001c3c3f0100000000",
+   "new": "070405021c24000080b8d80001040502",
+   "code": true,
+   "note": "cave bytes 0x47aacb0-0x47aacc0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aacc0",
+   "va": "0x47aacc0",
+   "old": "183e3f0100000000e8403f0100000000",
+   "new": "2e36000080b8d8000b04050240240000",
+   "code": true,
+   "note": "cave bytes 0x47aacc0-0x47aacd0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aacd0",
+   "va": "0x47aacd0",
+   "old": "28413f0100000000a8413f0100000000",
+   "new": "c0b8d800050405021c240000c0b8d800",
+   "code": true,
+   "note": "cave bytes 0x47aacd0-0x47aace0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aace0",
+   "va": "0x47aace0",
+   "old": "14423f010000000098423f0100000000",
+   "new": "0f0405014850000000b9d80000040501",
+   "code": true,
+   "note": "cave bytes 0x47aace0-0x47aacf0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aacf0",
+   "va": "0x47aacf0",
+   "old": "f4423f010000000050433f0100000000",
+   "new": "555d000000b9d8000904050240240000",
+   "code": true,
+   "note": "cave bytes 0x47aacf0-0x47aad00 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aad00",
+   "va": "0x47aad00",
+   "old": "ac433f010000000014443f0100000000",
+   "new": "40b9d800030405021c24000040b9d800",
+   "code": true,
+   "note": "cave bytes 0x47aad00-0x47aad10 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aad10",
+   "va": "0x47aad10",
+   "old": "64443f010000000048453f0100000000",
+   "new": "0d0405026236000080b9d80007040502",
+   "code": true,
+   "note": "cave bytes 0x47aad10-0x47aad20 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aad20",
+   "va": "0x47aad20",
+   "old": "1c473f010000000064473f0100000000",
+   "new": "40240000ffffffffeb0008bf02000000",
+   "code": true,
+   "note": "cave bytes 0x47aad20-0x47aad30 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aad30",
+   "va": "0x47aad30",
+   "old": "40493f010000000080493f0100000000",
+   "new": "07e00120030000004ff0010e4ff0020e",
+   "code": true,
+   "note": "cave bytes 0x47aad30-0x47aad40 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aad40",
+   "va": "0x47aad40",
+   "old": "c0493f0100000000004a3f0100000000",
+   "new": "08bf03204ff0010e08bf02204ff0040e",
+   "code": true,
+   "note": "cave bytes 0x47aad40-0x47aad50 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aad50",
+   "va": "0x47aad50",
+   "old": "404a3f0100000000804a3f0100000000",
+   "new": "08bf09204ff0050e08bf0c204ff0090e",
+   "code": true,
+   "note": "cave bytes 0x47aad50-0x47aad60 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aad60",
+   "va": "0x47aad60",
+   "old": "c04a3f0100000000004b3f0100000000",
+   "new": "08bf1020fdffffff38bf0320feffffff",
+   "code": true,
+   "note": "cave bytes 0x47aad60-0x47aad70 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aad70",
+   "va": "0x47aad70",
+   "old": "7c4b3f0100000000bc4b3f0100000000",
+   "new": "704700bfffffffff0300000001000000",
+   "code": true,
+   "note": "cave bytes 0x47aad70-0x47aad80 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aad80",
+   "va": "0x47aad80",
+   "old": "fc4b3f01000000003c4c3f0100000000",
+   "new": "00000000000000000300000003000000",
+   "code": true,
+   "note": "cave bytes 0x47aad80-0x47aad90 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aad90",
+   "va": "0x47aad90",
+   "old": "b44c3f0100000000444d3f0100000000",
+   "new": "03000000feffffff6a000000ffffffff",
+   "code": true,
+   "note": "cave bytes 0x47aad90-0x47aada0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aada0",
+   "va": "0x47aada0",
+   "old": "904e3f0100000000e84e3f0100000000",
+   "new": "ac01ac01020000000000470003000000",
+   "code": true,
+   "note": "cave bytes 0x47aada0-0x47aadb0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aadb0",
+   "va": "0x47aadb0",
+   "old": "444f3f010000000074503f0100000000",
+   "new": "8002520100001a008002ac0100005000",
+   "code": true,
+   "note": "cave bytes 0x47aadb0-0x47aadc0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aadc0",
+   "va": "0x47aadc0",
+   "old": "a4513f010000000070543f0100000000",
+   "new": "800240010000620080021c0100006b00",
+   "code": true,
+   "note": "cave bytes 0x47aadc0-0x47aadd0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aadd0",
+   "va": "0x47aadd0",
+   "old": "b0543f010000000010553f0100000000",
+   "new": "80020a0100003c0080026801ffffffff",
+   "code": true,
+   "note": "cave bytes 0x47aadd0-0x47aade0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aade0",
+   "va": "0x47aade0",
+   "old": "c4563f0100000000dc583f0100000000",
+   "new": "aa01e001020000000000320003000000",
+   "code": true,
+   "note": "cave bytes 0x47aade0-0x47aadf0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aadf0",
+   "va": "0x47aadf0",
+   "old": "485a3f01000000009c5a3f0100000000",
+   "new": "80027c010400000000001a0000000000",
+   "code": true,
+   "note": "cave bytes 0x47aadf0-0x47aae00 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aae00",
+   "va": "0x47aae00",
+   "old": "dc5a3f01000000001c5b3f0100000000",
+   "new": "8002e00100003c008002680100005000",
+   "code": true,
+   "note": "cave bytes 0x47aae00-0x47aae10 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aae10",
+   "va": "0x47aae10",
+   "old": "5c5b3f01000000009c5b3f0100000000",
+   "new": "8002400100005a0080022c0100002600",
+   "code": true,
+   "note": "cave bytes 0x47aae10-0x47aae20 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aae20",
+   "va": "0x47aae20",
+   "old": "dc5b3f01000000001c5c3f0100000000",
+   "new": "80029401feffffff6a001a00ffffffff",
+   "code": true,
+   "note": "cave bytes 0x47aae20-0x47aae30 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aae30",
+   "va": "0x47aae30",
+   "old": "5c5c3f01000000009c5c3f0100000000",
+   "new": "ac01ac01020000000000470003000000",
+   "code": true,
+   "note": "cave bytes 0x47aae30-0x47aae40 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aae40",
+   "va": "0x47aae40",
+   "old": "dc5c3f0100000000285d3f0100000000",
+   "new": "80025201fcffffff24000000fdffffff",
+   "code": true,
+   "note": "cave bytes 0x47aae40-0x47aae50 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aae50",
+   "va": "0x47aae50",
+   "old": "ac5d3f0100000000f05d3f0100000000",
+   "new": "3802e001feffffff6b000000ffffffff",
+   "code": true,
+   "note": "cave bytes 0x47aae50-0x47aae60 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aae60",
+   "va": "0x47aae60",
+   "old": "5c5e3f0100000000dc5e3f0100000000",
+   "new": "aa01e0010000000000003c0000005000",
+   "code": true,
+   "note": "cave bytes 0x47aae60-0x47aae70 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aae70",
+   "va": "0x47aae70",
+   "old": "3c5f3f01000000004c613f0100000000",
+   "new": "00005a00000026000100000000003200",
+   "code": true,
+   "note": "cave bytes 0x47aae70-0x47aae80 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aae80",
+   "va": "0x47aae80",
+   "old": "c8613f010000000010623f0100000000",
+   "new": "0200000080027c010300000000001a00",
+   "code": true,
+   "note": "cave bytes 0x47aae80-0x47aae90 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aae90",
+   "va": "0x47aae90",
+   "old": "54623f010000000098623f0100000000",
+   "new": "040000008002ac018002e00180026801",
+   "code": true,
+   "note": "cave bytes 0x47aae90-0x47aaea0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaea0",
+   "va": "0x47aaea0",
+   "old": "e0623f010000000024633f0100000000",
+   "new": "8002400180022c0180029401fdffffff",
+   "code": true,
+   "note": "cave bytes 0x47aaea0-0x47aaeb0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaeb0",
+   "va": "0x47aaeb0",
+   "old": "7c633f01000000005c653f0100000000",
+   "new": "3802e001feffffff6b000000ffffffff",
+   "code": true,
+   "note": "cave bytes 0x47aaeb0-0x47aaec0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "cave",
+   "file_off": "0x47aaec0",
+   "va": "0x47aaec0",
+   "old": "a0653f0100000000a0663f0100000000",
+   "new": "aa01e001020000000000320000000000",
+   "code": true,
+   "note": "cave bytes 0x47aaec0-0x47aaed0 (past the zero bytes: the old bytes are the page's copy of the second segment's first file bytes)"
+  },
+  {
+   "binary": "appFw.so",
+   "kind": "hook",
+   "file_off": "0x1b64aac",
+   "va": "0x1b64aac",
+   "old": "ff0312d1",
+   "new": "3917b114",
+   "code": true,
+   "note": "process_input_event: `sub sp, sp, #0x480` -> `b 0x47aa790` (the stub does it)"
+  }
+ ]
+}

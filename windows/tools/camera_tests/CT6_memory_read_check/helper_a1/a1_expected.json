@@ -1,0 +1,347 @@
+{
+ "label": "a1read_v1",
+ "cp_lo": 786432,
+ "cp_hi": 35651584,
+ "avcam_phys": 17196646400,
+ "avcam_reserve": "@0x401000000",
+ "id_files": {
+  "/libmpr.so": "bf2bb4f92dbec60ccefae0e80342bb748e465420b44e57db77b8bc4a9595a658",
+  "/libsencore.so": "4fc3e93e9b5709d775255e9202a1745958679d2077cfdd5fc2a414173435a1da",
+  "/libJiritsu.so": "04c603fb7ca5c0ec9596698bced91cdba79594680590bca30765916b03225421"
+ },
+ "id_pages": {
+  "0x128000": "b26f9990ab607697259fc3d60cdd9ea94b1af743d1da2e488e1f993b6900228f",
+  "0x256000": "d7f776ec09b752695a3288b00587cb175a2c98c15bace5ed82d2e9a2b2831352",
+  "0x348000": "dad499c04c7b6b8352f53ac49f2b0f55f36a407b66235553217fe20e5f415751",
+  "0x897000": "9bb5f9a528a460be764adf2a07d95cd255dd72ff85ad4591ff58429cfcae4200"
+ },
+ "cp_sites": [
+  {
+   "name": "record_8c0_left",
+   "address": "0xbfe6f4",
+   "length": 3000,
+   "soft": 0
+  },
+  {
+   "name": "record_8c0_right",
+   "address": "0xbff2ac",
+   "length": 3000,
+   "soft": 0
+  },
+  {
+   "name": "record_28c0_left",
+   "address": "0xc0b9e4",
+   "length": 3000,
+   "soft": 0
+  },
+  {
+   "name": "record_28c0_right",
+   "address": "0xc0c59c",
+   "length": 3000,
+   "soft": 0
+  },
+  {
+   "name": "geometry",
+   "address": "0xc4c510",
+   "length": 48,
+   "soft": 0
+  },
+  {
+   "name": "crop",
+   "address": "0xca6c64",
+   "length": 80,
+   "soft": 0
+  },
+  {
+   "name": "readout",
+   "address": "0xca88ac",
+   "length": 176,
+   "soft": 0
+  },
+  {
+   "name": "window",
+   "address": "0xda5c94",
+   "length": 152,
+   "soft": 0
+  },
+  {
+   "name": "pdaf",
+   "address": "0xda63b4",
+   "length": 152,
+   "soft": 0
+  },
+  {
+   "name": "lc",
+   "address": "0xda6aa4",
+   "length": 56,
+   "soft": 0
+  },
+  {
+   "name": "matrix_start",
+   "address": "0xfc61d6",
+   "length": 1,
+   "soft": 0
+  },
+  {
+   "name": "matrix_half",
+   "address": "0xfc61f6",
+   "length": 1,
+   "soft": 0
+  },
+  {
+   "name": "matrix_r90",
+   "address": "0xfc6316",
+   "length": 1,
+   "soft": 0
+  },
+  {
+   "name": "stored_record_0x820",
+   "address": "0x20db154",
+   "length": 348,
+   "soft": 1
+  },
+  {
+   "name": "stored_record_0x2820",
+   "address": "0x20db2b0",
+   "length": 348,
+   "soft": 1
+  },
+  {
+   "name": "stored_record_0x8c0",
+   "address": "0x20db40c",
+   "length": 348,
+   "soft": 1
+  },
+  {
+   "name": "stored_record_0x28c0",
+   "address": "0x20db568",
+   "length": 348,
+   "soft": 1
+  },
+  {
+   "name": "outsize",
+   "address": "0x14b774c",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "outsize_guard0",
+   "address": "0x14b7744",
+   "length": 8,
+   "soft": 1
+  },
+  {
+   "name": "outsize_guard1",
+   "address": "0x14b7750",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen0",
+   "address": "0x1e5a70",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen1",
+   "address": "0x1e5a74",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen2",
+   "address": "0xd8b85c",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen3",
+   "address": "0xd8b860",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen4",
+   "address": "0xd8b8ac",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen5",
+   "address": "0xd8b8b0",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen6",
+   "address": "0xd8b8d4",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen7",
+   "address": "0xd8b8d8",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen8",
+   "address": "0xd8b924",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen9",
+   "address": "0xd8b928",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen10",
+   "address": "0xd8b94c",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen11",
+   "address": "0xd8b950",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen12",
+   "address": "0xd8b99c",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen13",
+   "address": "0xd8b9a0",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen32_0",
+   "address": "0x1e5754",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen32_1",
+   "address": "0xd8b884",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen32_2",
+   "address": "0xd8b888",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen32_3",
+   "address": "0xd8b8fc",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen32_4",
+   "address": "0xd8b900",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen32_5",
+   "address": "0xd8b974",
+   "length": 4,
+   "soft": 1
+  },
+  {
+   "name": "screen32_6",
+   "address": "0xd8b978",
+   "length": 4,
+   "soft": 1
+  }
+ ],
+ "lm_sites": 6,
+ "av_sites": 101,
+ "av_guards": [
+  "unit_rows_0_2",
+  "clip_rows_2_7",
+  "descriptors_0_3"
+ ],
+ "dump_ranges": [
+  [
+   "shadow",
+   "0x10af000",
+   1
+  ],
+  [
+   "matrix",
+   "0xfc6000",
+   1
+  ],
+  [
+   "sizetable",
+   "0x14b7000",
+   1
+  ],
+  [
+   "records",
+   "0x20da000",
+   5
+  ],
+  [
+   "kprint",
+   "0xe0000",
+   32
+  ],
+  [
+   "bootlog",
+   "0xc0000",
+   8
+  ],
+  [
+   "dmmrecs",
+   "0x2082000",
+   1
+  ],
+  [
+   "sensorobject",
+   "0x1339000",
+   1
+  ],
+  [
+   "view",
+   "0x1251000",
+   1
+  ],
+  [
+   "resizestate",
+   "0x14cb000",
+   2
+  ],
+  [
+   "paneltype",
+   "0x1585000",
+   2
+  ],
+  [
+   "display0",
+   "0x1e5000",
+   1
+  ],
+  [
+   "display1",
+   "0xd8b000",
+   1
+  ]
+ ],
+ "designs": {
+  "ogsq_a1_v1": "f36abef002e28375e640f08b88bf65d3288b4babe0b8ca5df1f38eabcbf9468f",
+  "outsz2560_a1_v1": "d4e2718d78293d2bca41b20c99c3b78220baebcd85604554c524b9c3bb2f636c",
+  "ogfile2560_hs_s_a1_v2": "84fc9d6b33a7b392e8a2f590b4c2b0b1f9a92edf90fb1b28adeb8bfe4d4b3572",
+  "lcdratio32_a1_v1": "3e016a5cc0792fc6f031ea7c4726a5b6274f29ca578c47205b56b3bf38f7cc56",
+  "ogh2880_a1_v1": "cf5e938ac7961531b7c87f3e345dde314f4994bcf5166e6b23a200729c4bec3e"
+ }
+}

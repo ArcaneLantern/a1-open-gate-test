@@ -1,6 +1,6 @@
 @echo off
-rem A1 (firmware 4.00): the open gate without the screen steps: L5, L16, L19, I19, then one read-only session.
-rem WRITES into the camera's memory (not firmware, not settings). A cold boot (battery out for 10 seconds) returns it to stock; whether the power switch alone does on the A1 is not known.
+rem A1 (firmware 4.00): the open gate without the screen steps: the read-only check, then L5, L16, L19, I19, all in ONE USB session.
+rem WRITES into the camera's memory (not firmware, not settings). A cold boot (battery out for 10 seconds) returns it to stock, and very likely the power switch too (every A1 power-on restores a boot snapshot).
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
   echo Python environment missing: run setup.cmd first.

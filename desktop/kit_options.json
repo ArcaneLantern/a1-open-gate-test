@@ -1,0 +1,171 @@
+{
+ "format": 1,
+ "kit": "A1",
+ "title": "A1 open gate",
+ "subtitle": "Firmware 4.00 · memory only: a cold boot (battery out for 10 seconds) returns the camera to stock",
+ "apply": "windows/tools/camera_tests/CT6_memory_read_check/a1_apply.py",
+ "sessions": "windows/camera_private",
+ "python": {
+  "windows": "windows/.venv/Scripts/python.exe",
+  "macos": "macos/.venv/bin/python",
+  "linux": "linux/.venv/bin/python"
+ },
+ "systems": [
+  "windows",
+  "macos",
+  "linux"
+ ],
+ "choices": [],
+ "boxes": [
+  {
+   "name": "Replug between steps",
+   "args": [
+    "--replug"
+   ],
+   "default": false,
+   "text": "The old way: each step in its own USB connection, with an unplug and replug of the cable in between (the newest saved read-only check must say READY first). Off: the read-only check and every step in ONE connection."
+  },
+  {
+   "name": "Movie check after apply",
+   "args": [
+    "--movie-check"
+   ],
+   "default": false,
+   "text": "After apply or screen: one more read-only session in Movie (unplug, set Movie, plug in again). It reads the logs that show whether the camera restarted (on the A1 a restart is quick and easy to miss). The tests always end with it."
+  }
+ ],
+ "extra": [
+  "--no-screen",
+  "--no-si",
+  "--no-meta",
+  "--real-rows",
+  "--panel-3x2"
+ ],
+ "modes": [
+  {
+   "name": "Self-test",
+   "args": [
+    "--selftest"
+   ]
+  },
+  {
+   "name": "Dry run",
+   "args": [
+    "--dry-run"
+   ]
+  }
+ ],
+ "before": [
+  "Cold boot the camera (battery out for 10 seconds), then switch it on in stills (the Still/Movie/S&Q switch on Still; P, A, S or M).",
+  "SteadyShot OFF. USB Connection Mode: Mass Storage (MSC). Keep the camera switched on from the first step to the last.",
+  "Run test5 first. Afterwards unplug the cable and set Movie; watch for a restart (about 3 seconds)."
+ ],
+ "actions": [
+  {
+   "name": "Test5 bottom band",
+   "args": [
+    "test5",
+    "--movie-check"
+   ],
+   "text": "TEST 5 (run this FIRST, from a cold boot, SteadyShot OFF): the full-height sensor step with the stock-size picture taken from the BOTTOM of the frame. In MOVIE compare with stock (tripod) at the BOTTOM edge: A) a normal 16:9 picture framed about 9% LOWER, no band, no restart, or B) a purple/black band at the bottom and/or a restart? Then one read-only session."
+  },
+  {
+   "name": "Test5 putback",
+   "args": [
+    "putback-test5"
+   ],
+   "text": "put back test5 (T6). After any other test use open_gate_putback or a cold boot."
+  },
+  {
+   "name": "Test0 sensor band",
+   "args": [
+    "test0",
+    "--movie-check"
+   ],
+   "text": "TEST 0 (diagnostic; cold boot, SteadyShot OFF): only the sensor's window registers at full height, everything else stock. The framing moves UP about 9% if the sensor follows them. Then one read-only session."
+  },
+  {
+   "name": "Test0 putback",
+   "args": [
+    "putback-test0"
+   ],
+   "text": "put back test0 (B6). After any other test use open_gate_putback or a cold boot."
+  },
+  {
+   "name": "Test1 sensor only",
+   "args": [
+    "test1",
+    "--movie-check"
+   ],
+   "text": "TEST 1 (cold boot, SteadyShot OFF): only the sensor step L5 (full-height window, squeezed). In Movie: the whole sensor squeezed into the 16:9 view, no purple/black band, no restart? Then one read-only session."
+  },
+  {
+   "name": "Test2 real rows only",
+   "args": [
+    "test2",
+    "--movie-check"
+   ],
+   "text": "TEST 2 (cold boot, SteadyShot OFF): only the real-rows sensor step R5. In Movie: a normal 16:9 picture, no purple/black band, no restart? Then one read-only session."
+  },
+  {
+   "name": "Open gate apply",
+   "args": [
+    "apply"
+   ],
+   "text": "THE OPEN GATE (run test5 first; cold boot, SteadyShot OFF): the read-only check, then L5, L16, L19, I19, S16, C19, all in ONE USB session. True 3840x2560 XAVC HS / S / S-I 4K at 24p (25p PAL), the screen at 3:2, C3 cycles the anamorphic preview."
+  },
+  {
+   "name": "Open gate apply no screen",
+   "args": [
+    "apply",
+    "--no-screen"
+   ],
+   "text": "the open gate without the screen steps: the read-only check, then L5, L16, L19, I19, all in ONE USB session."
+  },
+  {
+   "name": "Open gate apply real rows",
+   "args": [
+    "apply",
+    "--real-rows"
+   ],
+   "text": "the open gate with the real-rows sensor step (the first scaler keeps all 2,880 rows): the read-only check, then R5, L16, L19, I19, S16, C19, all in ONE USB session."
+  },
+  {
+   "name": "Open gate apply no meta",
+   "args": [
+    "apply",
+    "--no-meta"
+   ],
+   "text": "the open gate with the MP4 headers left at 3840x2160 (N19 for L19)."
+  },
+  {
+   "name": "Open gate putback",
+   "args": [
+    "putback"
+   ],
+   "text": "put every step back to stock (steps that find stock say NOTHING TO DO). Press C3 until the preview is 3:2 first."
+  },
+  {
+   "name": "Open gate putback real rows",
+   "args": [
+    "putback",
+    "--real-rows"
+   ],
+   "text": "put every step back to stock after open_gate_apply_real_rows or test2."
+  },
+  {
+   "name": "Screen apply",
+   "args": [
+    "screen"
+   ],
+   "text": "only the screen steps (S16, C19), on top of an applied open gate."
+  },
+  {
+   "name": "Screen putback",
+   "args": [
+    "screen-putback"
+   ],
+   "text": "put back only the screen and C3 steps."
+  }
+ ]
+}

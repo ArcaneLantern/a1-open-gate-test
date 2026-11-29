@@ -155,6 +155,83 @@ def log_lines(logs, limit=40):
     return out
 
 
+# Restart detection (2026-11-29, after the first A1 run: test5 applied, the camera restarted by itself 27 s after leaving USB and the tester
+# did not notice; evidence/a1/tester_2026-11-29/FINDINGS.md). Every A1 power-on, the cold boot included, restores a warm-boot snapshot
+# ("WARMBOOT" in the kernel log), and LIRO restores the coprocessor's memory with it, so ANY restart puts the camera back to stock: a dump
+# taken after one shows the stock state, not the patched one. What tells a restart apart (observed on the tester's camera):
+#   kernel log   a cold boot starts it anew ("klog: initialize logging buffer"); a restart keeps it ("klog: keep logging buffer"), with the
+#                reason before it ("REMOTE Exception detected": the coprocessor raised an exception)
+#   coprocessor  its print log page 0xe0000 says "Initialize kprint log" after a cold boot and "Detect & keep kprint log" after an
+#                exception, with the register dump, the task and the cause
+CRASH_SITES = {0x42B1BA: "the firmware's own 'S-Ele Refresh ng force exception' (0x42b134): the image stage waited for a frame's rows "
+                         "that never came, 11 times (counter 0x14cb508); the A1 II's first run ended the same way"}
+KLOG_RUN = re.compile(rb"[\x20-\x7e\t]{4,}")
+KLOG_TIME = re.compile(r"^\[\s*(\d+\.\d+)\]\s?(.*)$")
+CRASH_WORDS = ("REMOTE Exception", "Kernel panic", "Internal error", "Oops", "watchdog", "Exception detected")
+
+
+def text_runs(blob):
+    return [m.group().decode("ascii").strip() for m in KLOG_RUN.finditer(blob)]
+
+
+def restart_evidence(logs, pages):
+    """Did the camera restart since its last cold boot? From the kernel log (dump only) and the coprocessor's print log pages.
+    state: "restarted", "no restart" or "not known" (no kernel log: the read-only check does not copy it)."""
+    out = {"state": "not known", "boots_in_kernel_log": 0, "restarts": 0, "events": [], "crash_lines": [], "coprocessor": None}
+    klog = logs.get("klog")
+    if klog:
+        runs = text_runs(klog)
+        for i, ln in enumerate(runs):
+            m = KLOG_TIME.match(ln)
+            t, msg = (float(m.group(1)), m.group(2)) if m else (None, ln)
+            if msg.strip() == "WARMBOOT":
+                kept = any("keep logging buffer" in x for x in runs[i + 1:i + 3])
+                out["boots_in_kernel_log"] += 1
+                out["restarts"] += kept
+                out["events"].append("[%s] boot, %s" % ("%.1f" % t if t is not None else "?", "the log KEPT: a restart" if kept else "the log started anew: a cold boot"))
+            elif any(w in msg for w in CRASH_WORDS):
+                out["crash_lines"].append(ln[:160])
+                out["events"].append("[%s] %s" % ("%.1f" % t if t is not None else "?", msg[:140]))
+    kp = b"".join(blob for _, (name, blob) in sorted(pages.items()) if name == "kprint")
+    if kp:
+        runs = text_runs(kp)
+        cp = {"kept_after_exception": any("Detect & keep kprint log" in x for x in runs), "records": []}
+        for i, ln in enumerate(runs):
+            if ln.startswith("[register dump]"):
+                body = " ".join(runs[i + 1:i + 40])
+                rec = {k: (re.search(p, body).group(1) if re.search(p, body) else None) for k, p in
+                       (("pc", r"pc: (0x[0-9a-f]+)"), ("lr", r"lr: (0x[0-9a-f]+)"), ("task", r"Running Task: (\S+)"), ("cause", r"cause: ([^\[]+?)(?: translation| permission| alignment| \[|$| Detect)"),
+                        ("dfar", r"DFAR: (0x[0-9a-f]+)"), ("r4", r"r4: (0x[0-9a-f]+)"))}
+                if rec["pc"]:
+                    rec["meaning"] = CRASH_SITES.get(int(rec["pc"], 16), "not a site this kit knows")
+                cp["records"].append(rec)
+        out["coprocessor"] = cp
+    cp = out["coprocessor"] or {}
+    if out["restarts"] or cp.get("kept_after_exception"):
+        out["state"] = "restarted"
+    elif out["boots_in_kernel_log"] and not out["crash_lines"] and not cp.get("records"):
+        out["state"] = "no restart"
+    return out
+
+
+def restart_lines(r):
+    """The report's lines about a restart, printed first: a dump after a restart shows the camera's stock state."""
+    if r["state"] == "not known":
+        return ["restart since the last cold boot: not known (only dump_info copies the logs that tell)"]
+    if r["state"] == "no restart":
+        return ["restart since the last cold boot: none (the kernel log has one boot, started anew; no coprocessor exception record)"]
+    lines = ["!! THE CAMERA RESTARTED BY ITSELF since its last cold boot (%d restart(s) in the kernel log). A restart returns the A1 to stock:" % max(1, r["restarts"]),
+             "!!   this dump shows the state AFTER the restart, not the patched state. The restart takes about 3 seconds and is easy to miss."]
+    lines += ["  kernel log: " + e for e in r["events"]]
+    for rec in (r["coprocessor"] or {}).get("records", []):
+        lines.append("  coprocessor exception: task %s, %s, pc %s (lr %s, fault address %s)" % (rec["task"], (rec["cause"] or "?").strip(), rec["pc"], rec["lr"], rec["dfar"]))
+        if rec.get("meaning"):
+            lines.append("    pc %s = %s" % (rec["pc"], rec["meaning"]))
+    if not r["crash_lines"] and not (r["coprocessor"] or {}).get("records"):
+        lines.append("  no reason in the logs: the camera may also have been switched off and on")
+    return lines
+
+
 def check_result(data):
     """The facts of a result file. Keys the A7 IV runner prints, plus this helper's own under "s3"."""
     if WHICH in WRITE_STEPS:
@@ -180,7 +257,7 @@ def check_result(data):
         if m:
             other[m.group(1)] = bytes.fromhex(m.group(2))
     s3 = {"header": head, "verdict": verdict, "ready": verdict.startswith("VERDICT READY"),
-          "identity_same": count(r"SAME as the 6\.01 update$"), "identity_differs": count(r"DIFFERS from the 6\.01 update$"),
+          "identity_same": count(r"SAME as the 4\.00 update$"), "identity_differs": count(r"DIFFERS from the 4\.00 update$"),
           "coprocessor_sites": sites, "libmpr_sites": [ln for ln in lines if ln.startswith("lm ")],
           "avcam_stock": count(r"^av .*  STOCK$"), "avcam_target": count(r"^av .*  TARGET$"), "avcam_other": count(r"^av .*  OTHER$"),
           "avcam_guards": [ln for ln in lines if ln.startswith("guard ")], "problem_lines": [ln for ln in lines if ln.startswith("!!")],
@@ -194,6 +271,7 @@ def check_result(data):
     s3["logs"] = {k: len(v) for k, v in logs.items()}
     s3["log_headers"] = [ln for ln in lines if ln.startswith("camlog ")]
     s3["log_lines"] = log_lines(logs)
+    s3["restart"] = restart_evidence(logs, pages)
     import hashlib
     return {"bytes": len(raw_bytes), "sha256": hashlib.sha256(raw_bytes).hexdigest(), "header_ok": head.startswith("a1read ") and "ILCE-1 4.00" in head,
             "euid": "not read", "sections": [ln for ln in lines if ln.startswith("== ")], "problems": len(s3["problem_lines"]), "complete": "== done" in lines[-3:],
@@ -434,6 +512,27 @@ def selftest(lib):
                   and any("CamCore: AIF0 out[3840x2560] > memsize[3840x2462]" in ln for ln in f.get("log_lines", []))
                   and f["log_lines"][0].startswith("camlog_first: "),
                   "dump (kit v3): the kernel log and the camera core's two log areas are cut out by their byte counts, the CamCore lines found")
+            check(f.get("restart", {}).get("state") != "restarted", "dump: the emulated camera's logs are not read as a restart")
+    # restart detection, on log text in the form the tester's A1 wrote it (2026-11-29): a cold boot, a restart after a coprocessor exception
+    cold = b"\x00\x00[    0.107833] WARMBOOT\x00\x00[    0.108047] klog: initialize logging buffer: 0x40000@0x400040000, magic wrong\x00[  560.6] dwc3 connect\x00"
+    crash = (cold + b"\x00[  268.713186] REMOTE Exception detected:irq93 remote_mode=2\x00[  268.713248] remote_intr tmonitor_stop\x00"
+             b"[    2.732939] WARMBOOT\x00[    2.733155] klog: keep logging buffer: 0x40000@0x400040000, magic wrong nbit: 0\x00")
+    kp_cold = b"GOLK\x00Initialize kprint log @ 0x000E0000\x00FirmVer: 39185_14\x00"
+    kp_crash = (b"GOLK\x00Initialize kprint log @ 0x000E0000\x00[register dump]\x00r0: 0x00000000  r1: 0x014cb50c\x00"
+                b"r4: 0x0125e8e0  r5: 0x014cb508\x00ip: 0x00e8d5c6  sp: 0x02c37f18  lr: 0x0042b1ad  pc: 0x0042b1ba\x00"
+                b"Running Task: CAM_VD_SEQUENCE (tid:0x00000094)\x00[Exception Syndrome]\x00cause: 4(data abort)\x00"
+                b"translation fault, page (DFSR: 0x00000807, DFAR: 0x00000000)\x00Detect & keep kprint log @ 0x000E0000\x00")
+    r = restart_evidence({"klog": cold}, {0xE0000: ("kprint", kp_cold)})
+    check(r["state"] == "no restart" and r["boots_in_kernel_log"] == 1, "restart check: a cold boot's logs read as no restart")
+    r = restart_evidence({"klog": crash}, {0xE0000: ("kprint", kp_crash)})
+    rec = (r["coprocessor"] or {}).get("records", [{}])[0]
+    check(r["state"] == "restarted" and r["restarts"] == 1 and r["crash_lines"] and rec.get("pc") == "0x0042b1ba"
+          and rec.get("task") == "CAM_VD_SEQUENCE" and "S-Ele Refresh ng" in rec.get("meaning", "")
+          and restart_lines(r)[0].startswith("!! THE CAMERA RESTARTED"),
+          "restart check: a kept kernel log after 'REMOTE Exception' and the coprocessor's exception record read as a restart, with its cause")
+    check(restart_evidence({"klog": crash}, {})["state"] == "restarted" and restart_evidence({}, {0xE0000: ("kprint", kp_crash)})["state"] == "restarted",
+          "restart check: either log alone is enough to see the restart")
+    check(restart_evidence({}, {})["state"] == "not known", "restart check: without the logs (the read-only check) it says not known")
     s, sim, stopped = R.simulate(lib, R.body_run, files={R.LIB_PATH.decode(): b"someone else's"})
     check(stopped and W not in R.sent(s) and D not in R.sent(s), "a foreign libJit.so on the camera: stops, nothing written, nothing deleted")
     s, sim, stopped = R.simulate(lib, R.body_run, files={"/tmp_wbshd/readcheck_result.txt": b"old"})
@@ -467,6 +566,8 @@ def report(session, facts, which):
             session.say(ln)
         return
     lines = ["A1 4.00 %s, %s" % (which, time.strftime("%Y-%m-%d %H:%M:%S")), f["header"], f["verdict"]]
+    rl = restart_lines(f["restart"]) if f.get("restart") else []
+    lines += rl
     if f.get("logs") or f.get("log_headers"):           # kit v3 (dump): what the camera core and the kernel printed, first
         lines.append("logs copied: %s" % (", ".join("%s %d bytes" % kv for kv in f.get("logs", {}).items()) or "none"))
         lines += ["  " + ln for ln in f.get("log_headers", [])]
@@ -543,7 +644,7 @@ def report(session, facts, which):
             if "screen_words" in dp:
                 lines.append("  screen step words: %(stock)d stock, %(new)d applied, %(other)d other" % dp["screen_words"])
     session.save_bytes("a1_report.txt", ("\n".join(lines) + "\n").encode())
-    for ln in lines[:8 + len(f.get("log_headers", [])) + len(f.get("log_lines", []))] + lines[-6:]:
+    for ln in lines[:8 + len(rl) + len(f.get("log_headers", [])) + len(f.get("log_lines", []))] + lines[-6:]:
         session.say(ln)
 
 
@@ -611,7 +712,7 @@ def main():
                 "yes" if out.get("library_sent") else "no",
                 {False: "no (confirmed)", True: "YES", None: "not sent" if not out.get("library_sent") and not a.remove_only else "UNKNOWN"}[out.get("library_on_camera_after")]))
             if a.which in WRITE_STEPS:
-                print("This was a WRITE step. A cold boot (battery out for 10 seconds) undoes everything written. Whether the power switch alone does on the A1 is not known: keep the camera on between steps.")
+                print("This was a WRITE step. A cold boot (battery out for 10 seconds) undoes everything written. On the A1 the power switch very likely does too (every power-on restores a boot snapshot): keep the camera on between steps.")
             else:
                 print("Nothing on the camera was changed. Unplug and replug the USB cable before another run; a cold boot (battery out) clears the result file.")
 

@@ -3365,21 +3365,27 @@ static void level32(void)
  *   seg0  byte sites inside the mapping with file offset 0 (virtual address = file offset: appFw.so's first segment, or a whole string bank)
  *   data  byte sites in the data segment (RELRO), each used only inside a readable PB_LIB mapping at its file offset (as MP_LD)
  *   ptr   relocated pointers in the data segment: stock = load base + a stock target; target = the code block + an offset
- *   tree  one value in a std::map that start-up code built (root at +0x10 of the container, key +0x20, value +0x24 of a node)
+ *   tree  values in std::maps that start-up code built (root at +0x10 of the container, key +0x20, value +0x24 of a node), one per entry
  *   block the code block: one read+execute mapping for the code and one read+write page for its data, both anonymous (level 37 makes them)
+ *   label (2026-11-28, dsqmenu_v3) a seg0 slot of four bytes that the design's code block writes at run time (a runtime text id 0x01xxxxxx);
+ *         the helper never writes one, it checks it (the file's id, or a runtime id) and puts it back to the file's id
  * Only seg0 is needed; the header's counts say which other kinds a design has. Every read and write of this process's memory goes through
- * /proc/self/mem (pread64 / pwrite64), so an address that is not mapped is an error, never a fault. Apply writes seg0, tree, block, ptr (table
- * order), data; put back data, ptr (reverse order), tree, seg0; a failure puts every site this run touched back. Put back leaves the block
- * mapped: nothing may still be running in it when it goes, so it never goes. */
+ * /proc/self/mem (pread64 / pwrite64), so an address that is not mapped is an error, never a fault. Apply writes seg0 (table order), the
+ * tree values, the block, ptr (table order), data; put back data, ptr (reverse order), the tree values (reverse), seg0 (reverse: a count the
+ * design writes last goes back first); a failure puts every site this run touched back. Put back leaves the block mapped: nothing may still
+ * be running in it when it goes, so it never goes. */
 #if LEVEL >= 36 && LEVEL <= 38
 #ifndef PB_H
 #error "levels 36 to 38 need -DPB_H with the header that `gen_expected.py --pb <design>` writes"
 #endif
 struct pb_site { u32 off; u8 len, kind; u8 stock[16], changed[16]; };   /* kind 0: a guard, which must hold the stock bytes */
 struct pb_ptr { u32 va, foff, old_target, new_off; };
-#include PB_H                              /* PB_DESIGN, PB_LIB, PB_N_*, pb_s0[], pb_ds[], pb_ds_foff[], pb_ptr[], PB_TREE_*, PB_BLOCK_*, pb_block[] */
+struct pb_treev { u32 va; int key, old, new; };                         /* container (virtual address in PB_LIB), key, stock and new value */
+#include PB_H                              /* PB_DESIGN, PB_LIB, PB_N_*, pb_s0[], pb_ds[], pb_ds_foff[], pb_ptr[], pb_trees[], PB_BLOCK_*, pb_block[] */
+#ifndef PB_MAX                             /* the per-entry state arrays: 32, or what a larger design's header asks for (dsqmenu_v4: 64) */
 #define PB_MAX 32
-_Static_assert(PB_N_S0 >= 1 && PB_N_S0 <= PB_MAX && PB_N_DS <= PB_MAX && PB_N_PTR <= PB_MAX, "pb table sizes");
+#endif
+_Static_assert(PB_N_S0 >= 1 && PB_N_S0 <= PB_MAX && PB_N_DS <= PB_MAX && PB_N_PTR <= PB_MAX && PB_N_TREE <= PB_MAX, "pb table sizes");
 _Static_assert(PB_N_PTR == 0 || PB_BLOCK_BYTES >= 32, "pointers need a code block");
 #define NR_pread64 67
 #define NR_pwrite64 68
@@ -3394,7 +3400,8 @@ enum { PB_STOCK = 0, PB_TARGET = 1, PB_OTHER = 2, PB_UNREAD = 3, PB_NONE = 4 };
 
 static i64 pb_pm = -1;                     /* /proc/self/mem */
 static u64 pb_lo, pb_hi, pb_block_at;      /* PB_LIB's mapping with file offset 0 (lo = its load base); the code block (0: none found) */
-static u64 pb_node;                        /* the tree node of PB_TREE_KEY */
+static u64 pb_node[PB_MAX];                /* the tree node of each tree entry's key */
+static u8 pb_got_s0[PB_MAX][16];           /* the bytes each seg0 entry held when checked (an undo of a put-back label slot writes them back) */
 
 __attribute__((noinline)) static int pb_rd(u64 at, void *out, u64 n)
 {
@@ -3487,15 +3494,18 @@ static int pb_mapped(u64 va, u64 len, u64 foff_want)
     return pb_maps(0, pb_lo + va, len, &lo, &hi, &foff, perms) && perms[0] == 'r' && foff == foff_want;
 }
 
-/* One byte entry: prints its line and returns PB_STOCK (a guard: as in the file), PB_TARGET, PB_OTHER or PB_UNREAD. */
-static int pb_site(const char *tag, const struct pb_site *e, int mapped)
+/* One byte entry: prints its line and returns PB_STOCK (a guard: as in the file), PB_TARGET, PB_OTHER or PB_UNREAD; the bytes read go to got.
+ * A label slot (kind 2, four bytes) is the file's id (PB_STOCK, shown FILE) or a runtime text id 0x01xxxxxx (PB_TARGET, shown RUNTIME). */
+static int pb_site(const char *tag, const struct pb_site *e, int mapped, u8 *got)
 {
-    u8 got[16];
-    puts_("  "); puts_(tag); puts_(e->kind ? " site " : " guard "); pb_x(e->off); puts_(" "); putnum(e->len);
+    puts_("  "); puts_(tag); puts_(e->kind == 2 ? " label " : e->kind ? " site " : " guard "); pb_x(e->off); puts_(" "); putnum(e->len);
     if (!mapped) { puts_(" !! not in a readable mapping of " PB_LIB " at its file offset\n"); return PB_UNREAD; }
     if (e->len > 16 || !pb_rd(pb_lo + e->off, got, e->len)) { puts_(" !! not readable\n"); return PB_UNREAD; }
-    int st = pb_eq(got, e->stock, e->len) ? PB_STOCK : e->kind && pb_eq(got, e->changed, e->len) ? PB_TARGET : PB_OTHER;
-    puts_(st == PB_STOCK ? (e->kind ? " STOCK " : " SAME ") : st == PB_TARGET ? " TARGET " : e->kind ? " OTHER " : " DIFFERS ");
+    int st;
+    if (e->kind == 2) st = pb_eq(got, e->stock, e->len) ? PB_STOCK : e->len == 4 && got[3] == 1 ? PB_TARGET : PB_OTHER;
+    else st = pb_eq(got, e->stock, e->len) ? PB_STOCK : e->kind && pb_eq(got, e->changed, e->len) ? PB_TARGET : PB_OTHER;
+    puts_(st == PB_STOCK ? (e->kind == 2 ? " FILE " : e->kind ? " STOCK " : " SAME ") : st == PB_TARGET ? (e->kind == 2 ? " RUNTIME " : " TARGET ")
+          : e->kind ? " OTHER " : " DIFFERS ");
     puthex(got, e->len); puts_("\n");
     return st;
 }
@@ -3532,23 +3542,25 @@ static int pb_ptr_state(const struct pb_ptr *p)
     return PB_OTHER;
 }
 
-/* The tree node of PB_TREE_KEY, walked as the library's own lookup walks it; every read through /proc/self/mem. */
-static int pb_tree(void)
+/* The node of tree entry i's key, walked as the library's own lookup walks it (at most 64 steps: the trees are red-black); every read through
+ * /proc/self/mem. */
+static int pb_tree(u64 i)
 {
+    const volatile struct pb_treev *t = &pb_trees[i];
     u64 n = 0; int k = 0, v = 0;
-    puts_("  tree "); pb_x(PB_TREE_VA); puts_(" key "); putnum(PB_TREE_KEY);
-    if (!pb_rd(pb_lo + PB_TREE_VA + 0x10, &n, 8)) { puts_(" !! the container is not readable\n"); return PB_UNREAD; }
+    puts_("  tree "); pb_x(t->va); puts_(" key "); putnum(t->key);
+    if (!pb_rd(pb_lo + t->va + 0x10, &n, 8)) { puts_(" !! the container is not readable\n"); return PB_UNREAD; }
     for (u32 steps = 0; n && steps < 64; steps++) {
         if (!pb_rd(n + 0x20, &k, 4)) { puts_(" !! a node is not readable\n"); return PB_UNREAD; }
-        if (k == PB_TREE_KEY) {
+        if (k == t->key) {
             if (!pb_rd(n + 0x24, &v, 4)) { puts_(" !! the node is not readable\n"); return PB_UNREAD; }
-            pb_node = n;
+            pb_node[i] = n;
             puts_(" node "); pb_x(n); puts_(" value "); putnum(v);
-            int st = v == PB_TREE_OLD ? PB_STOCK : v == PB_TREE_NEW ? PB_TARGET : PB_OTHER;
+            int st = v == t->old ? PB_STOCK : v == t->new ? PB_TARGET : PB_OTHER;
             puts_(st == PB_STOCK ? " STOCK\n" : st == PB_TARGET ? " TARGET\n" : " OTHER\n");
             return st;
         }
-        if (!pb_rd(n + (PB_TREE_KEY < k ? 0x10 : 0x18), &n, 8)) { puts_(" !! a node is not readable\n"); return PB_UNREAD; }
+        if (!pb_rd(n + (t->key < k ? 0x10 : 0x18), &n, 8)) { puts_(" !! a node is not readable\n"); return PB_UNREAD; }
     }
     puts_(" !! not found\n");
     return PB_UNREAD;
@@ -3597,34 +3609,39 @@ static int pb_make_block(void)
 
 static void pb_run(void)
 {
-    static u8 st_s0[PB_MAX], st_ds[PB_MAX], st_p[PB_MAX];
-    u64 n_s0 = PB_N_S0, n_ds = PB_N_DS, n_p = PB_N_PTR;
-    int bad = 0, n_stock = 0, n_target = 0, st_t = PB_NONE;
+    static u8 st_s0[PB_MAX], st_ds[PB_MAX], st_p[PB_MAX], st_t[PB_MAX], tmp[16];
+    u64 n_s0 = PB_N_S0, n_ds = PB_N_DS, n_p = PB_N_PTR, n_t = PB_N_TREE;
+    int bad = 0, n_stock = 0, n_target = 0, n_runtime = 0, n_file = 0;
     for (u64 i = 0; i < n_s0; i++) {
         const struct pb_site *e = &pb_s0[i];
-        st_s0[i] = (u8)pb_site("seg0", e, e->off < pb_hi - pb_lo && e->len <= pb_hi - pb_lo - e->off);
+        st_s0[i] = (u8)pb_site("seg0", e, e->off < pb_hi - pb_lo && e->len <= pb_hi - pb_lo - e->off, pb_got_s0[i]);
     }
-    for (u64 i = 0; i < n_ds; i++) st_ds[i] = (u8)pb_site("data", &pb_ds[i], pb_mapped(pb_ds[i].off, pb_ds[i].len, pb_ds_foff[i]));
+    for (u64 i = 0; i < n_ds; i++) st_ds[i] = (u8)pb_site("data", &pb_ds[i], pb_mapped(pb_ds[i].off, pb_ds[i].len, pb_ds_foff[i]), tmp);
     for (u64 i = 0; i < n_p; i++) st_p[i] = (u8)pb_ptr_state(&pb_ptr[i]);
-    if (PB_TREE_VA) st_t = pb_tree();
-    for (u64 i = 0; i < n_s0; i++) { if (st_s0[i] >= PB_OTHER) bad = 1; else if (pb_s0[i].kind) { if (st_s0[i]) n_target++; else n_stock++; } }
+    for (u64 i = 0; i < n_t; i++) st_t[i] = (u8)pb_tree(i);
+    for (u64 i = 0; i < n_s0; i++) {
+        if (st_s0[i] >= PB_OTHER) bad = 1;
+        else if (pb_s0[i].kind == 2) { if (st_s0[i]) n_runtime++; else n_file++; }
+        else if (pb_s0[i].kind) { if (st_s0[i]) n_target++; else n_stock++; }
+    }
     for (u64 i = 0; i < n_ds; i++) { if (st_ds[i] >= PB_OTHER) bad = 1; else if (pb_ds[i].kind) { if (st_ds[i]) n_target++; else n_stock++; } }
     int p_stock = 0;
     for (u64 i = 0; i < n_p; i++) { if (st_p[i] >= PB_OTHER) bad = 1; else if (st_p[i]) n_target++; else { n_stock++; p_stock++; } }
     (void)p_stock;
-    if (st_t != PB_NONE) { if (st_t >= PB_OTHER) bad = 1; else if (st_t) n_target++; else n_stock++; }
+    for (u64 i = 0; i < n_t; i++) { if (st_t[i] >= PB_OTHER) bad = 1; else if (st_t[i]) n_target++; else n_stock++; }
     if (n_p) {
         if (pb_block_at) {
-            u64 dp = 0; u32 dw[4] = { 0, 0, 0, 0 };
+            u64 dp = 0; u32 dw[6] = { 0, 0, 0, 0, 0, 0 };
             puts_("block in place at "); pb_x(pb_block_at);
-            if (pb_rd(pb_block_at + 16, &dp, 8) && pb_rd(dp, dw, 16)) {
+            if (pb_rd(pb_block_at + 16, &dp, 8) && pb_rd(dp, dw, 24)) {
                 puts_(", data "); pb_x(dp); puts_(": staged "); putnum(dw[0]); puts_(" gets "); putnum(dw[1]);
-                puts_(" commits "); putnum(dw[2]); puts_(" last "); putnum(dw[3]);
+                puts_(" commits "); putnum(dw[2]); puts_(" last "); putnum(dw[3]); puts_(" label "); putnum(dw[4]); puts_(" id "); pb_x(dw[5]);
             }
             puts_("\n");
         } else puts_("no block in place\n");
     }
     puts_("sites: "); putnum(n_stock); puts_(" stock, "); putnum(n_target); puts_(" target");
+    if (n_runtime + n_file) { puts_("; label slots: "); putnum(n_runtime); puts_(" runtime text, "); putnum(n_file); puts_(" the file's"); }
     puts_(bad ? "; something is neither (see the lines above)\n" : "\n");
 #if LEVEL == 36
     if (bad) puts_("== level 36 verdict: NOT READY: see the lines above\n");
@@ -3636,16 +3653,16 @@ static void pb_run(void)
 #if LEVEL == 37
     if (!n_stock) { puts_("NOTHING TO DO: every site already holds the target bytes (apply)\n"); return; }
 #else
-    if (!n_target) { puts_("NOTHING TO DO: every site already holds the target bytes (put back)\n"); return; }
+    if (!n_target && !n_runtime) { puts_("NOTHING TO DO: every site already holds the target bytes (put back)\n"); return; }
 #endif
     puts_("checks passed: every guard is as in the file, every site holds one of the two sets of bytes\n");
-    static u8 done_s0[PB_MAX], done_ds[PB_MAX], done_p[PB_MAX];
-    int done_t = 0, failed = 0;
-    int t_old = PB_TREE_OLD, t_new = PB_TREE_NEW;
+    static u8 done_s0[PB_MAX], done_ds[PB_MAX], done_p[PB_MAX], done_t[PB_MAX];
+    int failed = 0, tv;
 #if LEVEL == 37
     for (u64 i = 0; i < n_s0 && !failed; i++)
-        if (pb_s0[i].kind && st_s0[i] == PB_STOCK) { done_s0[i] = 1; failed = !pb_put("seg0 site ", pb_s0[i].off, pb_lo + pb_s0[i].off, pb_s0[i].changed, pb_s0[i].len, 0); }
-    if (!failed && st_t == PB_STOCK) { done_t = 1; failed = !pb_put("tree node ", pb_node, pb_node + 0x24, &t_new, 4, 0); }
+        if (pb_s0[i].kind == 1 && st_s0[i] == PB_STOCK) { done_s0[i] = 1; failed = !pb_put("seg0 site ", pb_s0[i].off, pb_lo + pb_s0[i].off, pb_s0[i].changed, pb_s0[i].len, 0); }
+    for (u64 i = 0; i < n_t && !failed; i++)
+        if (st_t[i] == PB_STOCK) { tv = pb_trees[i].new; done_t[i] = 1; failed = !pb_put("tree node ", pb_node[i], pb_node[i] + 0x24, &tv, 4, 0); }
     if (!failed && p_stock && !pb_block_at) failed = !pb_make_block();
     for (u64 i = 0; i < n_p && !failed; i++)
         if (st_p[i] == PB_STOCK) {
@@ -3662,9 +3679,15 @@ static void pb_run(void)
         u64 i = n_p - 1 - k, v = pb_lo + pb_ptr[i].old_target;
         if (st_p[i] == PB_TARGET) { done_p[i] = 1; failed = !pb_put("ptr ", pb_ptr[i].va, pb_lo + pb_ptr[i].va, &v, 8, 0); }
     }
-    if (!failed && st_t == PB_TARGET) { done_t = 1; failed = !pb_put("tree node ", pb_node, pb_node + 0x24, &t_old, 4, 0); }
-    for (u64 i = 0; i < n_s0 && !failed; i++)
-        if (pb_s0[i].kind && st_s0[i] == PB_TARGET) { done_s0[i] = 1; failed = !pb_put("seg0 site ", pb_s0[i].off, pb_lo + pb_s0[i].off, pb_s0[i].stock, pb_s0[i].len, 0); }
+    for (u64 k = 0; k < n_t && !failed; k++) {
+        u64 i = n_t - 1 - k;
+        if (st_t[i] == PB_TARGET) { tv = pb_trees[i].old; done_t[i] = 1; failed = !pb_put("tree node ", pb_node[i], pb_node[i] + 0x24, &tv, 4, 0); }
+    }
+    for (u64 k = 0; k < n_s0 && !failed; k++) {
+        u64 i = n_s0 - 1 - k;
+        if (pb_s0[i].kind && st_s0[i] == PB_TARGET)
+            { done_s0[i] = 1; failed = !pb_put(pb_s0[i].kind == 2 ? "seg0 label " : "seg0 site ", pb_s0[i].off, pb_lo + pb_s0[i].off, pb_s0[i].stock, pb_s0[i].len, 0); }
+    }
     if (!failed) { puts_("DONE: every site holds the target bytes (put back)\n"); return; }
 #endif
     /* Something failed: every site this run touched goes back to what it held, in the reverse order of the writes. */
@@ -3676,13 +3699,21 @@ static void pb_run(void)
         u64 i = n_p - 1 - k, v = pb_lo + pb_ptr[i].old_target;
         if (done_p[i]) undo_bad |= !pb_put("ptr ", pb_ptr[i].va, pb_lo + pb_ptr[i].va, &v, 8, 1);
     }
-    if (done_t) undo_bad |= !pb_put("tree node ", pb_node, pb_node + 0x24, &t_old, 4, 1);
-    for (u64 i = 0; i < n_s0; i++)
+    for (u64 k = 0; k < n_t; k++) {
+        u64 i = n_t - 1 - k;
+        if (done_t[i]) { tv = pb_trees[i].old; undo_bad |= !pb_put("tree node ", pb_node[i], pb_node[i] + 0x24, &tv, 4, 1); }
+    }
+    for (u64 k = 0; k < n_s0; k++) {
+        u64 i = n_s0 - 1 - k;
         if (done_s0[i]) undo_bad |= !pb_put("seg0 site ", pb_s0[i].off, pb_lo + pb_s0[i].off, pb_s0[i].stock, pb_s0[i].len, 1);
+    }
 #else
     for (u64 i = 0; i < n_s0; i++)
-        if (done_s0[i]) undo_bad |= !pb_put("seg0 site ", pb_s0[i].off, pb_lo + pb_s0[i].off, pb_s0[i].changed, pb_s0[i].len, 1);
-    if (done_t) undo_bad |= !pb_put("tree node ", pb_node, pb_node + 0x24, &t_new, 4, 1);
+        if (done_s0[i])
+            undo_bad |= !pb_put(pb_s0[i].kind == 2 ? "seg0 label " : "seg0 site ", pb_s0[i].off, pb_lo + pb_s0[i].off,
+                                pb_s0[i].kind == 2 ? pb_got_s0[i] : pb_s0[i].changed, pb_s0[i].len, 1);
+    for (u64 i = 0; i < n_t; i++)
+        if (done_t[i]) { tv = pb_trees[i].new; undo_bad |= !pb_put("tree node ", pb_node[i], pb_node[i] + 0x24, &tv, 4, 1); }
     for (u64 i = 0; i < n_p; i++) {
         u64 v = pb_block_at + pb_ptr[i].new_off;
         if (done_p[i]) undo_bad |= !pb_put("ptr ", pb_ptr[i].va, pb_lo + pb_ptr[i].va, &v, 8, 1);

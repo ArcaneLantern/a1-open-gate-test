@@ -5,7 +5,18 @@
   python a1_apply.py apply    [--no-screen] [--no-meta] [--no-si] [--real-rows] [--panel-3x2] [--dry-run]
   python a1_apply.py putback  [--no-screen] [--no-si] [--real-rows] [--panel-3x2] [--dry-run]
   python a1_apply.py screen | screen-putback  [--panel-3x2] [--dry-run]
-  (apply, screen and the tests take --no-movie-session to leave out the closing read-only session; test3 / test4 = apply / apply --real-rows)
+  every one also takes --selftest (each step's self-test, nothing sent), --replug and --movie-check (below)
+
+ONE USB SESSION (2026-11-29): every step of a run goes to the camera in ONE service session (one_session.py): one wait for the camera as a
+USB drive, no unplugging between steps. A run that writes (apply, screen, the tests) starts that session with the kit's READ-ONLY check
+(check_readonly's library): nothing is written unless it says VERDICT READY, so no separate check_readonly run is needed first. Each step is
+still the pinned library, run by a1_run.py's own per-library code; the session stops at the first step that does not end in DONE or NOTHING
+TO DO. Before the camera, the whole plan runs on the simulated camera. NOT RUN ON AN A1 YET (it ran on an A7 IV and an FX2).
+  --replug       the old way: each step in its own USB session, with an unplug and replug in between (and the newest saved
+                 check_readonly must say READY first)
+  --movie-check  after apply, screen or a test: the closing read-only dump in Movie (a second connection; see below). Off by default;
+                 the test launchers pass it: on this camera a restart is quick and easy to miss, and that dump reads the logs that show one.
+  --dry-run / --selftest also run the whole plan as ONE simulated session (not with --replug).
 
 The A1 port (2026-11-28) of the open-gate state that works on the A7 IV, A7S III and FX3: a true 3840x2560 file of the whole 3:2 sensor,
 shown at 3:2 on the rear screen, with the C3 button cycling an anamorphic preview. NOTHING OF THIS KIT HAS RUN ON AN A1. How it is built
@@ -50,12 +61,15 @@ which reads what the four stored records program (the window), the register matr
 screen state and the camera's logs. Nothing is written in that session.
 
 Rules it keeps:
-- It starts only if the newest saved read-only check of this kit says VERDICT READY.
+- It writes only after the read-only check of this kit says VERDICT READY: in the same session (the default), or, with --replug, the
+  newest saved check_readonly.
 - It stops at the first step that does not end in DONE or NOTHING TO DO, and says what state that leaves.
-- Each step is one pinned library; the runner (a1_run.py) refuses any other bytes.
+- Each step is one pinned library; the runner (a1_run.py) refuses any other bytes (in one session: each write must be that step's
+  pinned library, in the planned order).
 Nothing is written to a firmware file or to the camera's settings. What is written lives in the running camera's memory. A cold
-boot (battery out for 10 seconds) removes it. Whether the power switch alone removes it on the A1 is not known (it did on the A7S III,
-not on the A7 IV), so keep the A1 switched on from the first step to the last.
+boot (battery out for 10 seconds) removes it, and so, very likely, does the power switch: every A1 power-on, even after a battery
+pull, restores a saved boot snapshot (WARMBOOT), coprocessor memory included (first run, 2026-11-29). So does any restart. Keep the
+A1 switched on from the first step to the last.
 """
 import argparse
 import json
@@ -174,7 +188,7 @@ def movie_session():
     say("       Look at the rear screen for five seconds and remember it: the whole 3:2 picture, or anything odd (lines, colours, black parts)?")
     say("       Press C3 a few times: the picture should get narrower bands (2:1, 2.25:1, 2.4:1) and come back to 3:2.")
     say(">>> 3. Plug the USB cable in again, still in Movie.")
-    say(">>> Do NOT switch the camera off: whether the power switch removes the patch on the A1 is not known.")
+    say(">>> Do NOT switch the camera off: on the A1 that very likely removes the patch (every power-on restores a boot snapshot).")
     say("Waiting for the unplug and the replug (Ctrl+C to stop; the patch stays applied either way) ...")
     if not wait_for_replug():
         say("The camera did not come back as a USB drive. The steps are applied all the same.")
@@ -189,6 +203,20 @@ def movie_session():
     if rc or which != "dump" or not f:
         say("The read-only session did not finish. The steps are applied all the same.")
         return
+    rs = f.get("restart") or {}
+    if rs.get("state") == "restarted":
+        say("!" * 78)
+        say("THE CAMERA RESTARTED BY ITSELF after the steps (it takes about 3 seconds and is easy to miss). A restart returns the A1 to")
+        say("stock, so the camera is now STOCK and what you saw after the restart was the stock picture.")
+        for ln in a1_run.restart_lines(rs)[2:]:
+            say(ln)
+        say("This is a result, not a fault of the run: please send the newest folders in camera_private and say what the screen did")
+        say("right after you set Movie (a few seconds of an odd picture, then black, then a normal picture is what a restart looks like).")
+        say("!" * 78)
+        say(">>> Unplug USB now. Nothing needs putting back: the restart already did that.")
+        return "restarted"
+    if rs.get("state") == "no restart":
+        say("No restart since the cold boot (kernel log and coprocessor log agree).")
     decoded = f.get("decoded") or {}
     w = (decoded.get("design_mode_windows") or {}).get("0x8c0")
     if w:
@@ -234,17 +262,121 @@ def plan(a):
     return steps
 
 
+# ------------------------------------------------------------ one USB session (one_session.py, 2026-11-29)
+
+HELPER_LABEL = 'a1read_v1 '                  # the read-only helper last_check() accepts
+
+NOT_READY_TEXT = b"a1read a1read_v1 check for ILCE-1 4.00; read-only\n== summary\nVERDICT NOT READY (simulated)\n== done\n"
+
+
+def check_ready(facts):
+    """The read-only check as last_check() reads a saved one: this kit's helper, this camera's software, VERDICT READY. (ok, text)"""
+    f = facts.get("s3") or {}
+    head = f.get("header", "")
+    current = HELPER_LABEL in head and "ILCE-1 4.00" in head
+    ok = bool(facts.get("header_ok")) and current and bool(f.get("ready")) and not f.get("identity_differs")
+    return ok, "%s%s" % (f.get("verdict", "no verdict line"), "" if ok else ": nothing is written unless the read-only check says READY")
+
+
+def one_session_plan(steps, applying):
+    """The read-only check first for a run that writes (nothing is written unless it says READY), then the steps."""
+    return (("check",) if applying else ()) + tuple(steps)
+
+
+def kit_adapter(plan):
+    import one_session as osn
+    return osn, osn.KitAdapter(a1_run.R, a1_run.c, a1_run, check_ok=check_ready, name="a1_one_session_%dsteps" % len(plan))
+
+
+def one_session_selftest(plan):
+    """The whole plan as ONE session on the simulated camera (one_session.selftest). Nothing is sent to any device."""
+    osn, ad = kit_adapter(plan)
+    libs = osn.libraries(plan, ad)
+    good, bad = osn.selftest(plan, libs, ad)
+    if plan[0] == "check":                                         # this kit's gate: a check that says NOT READY stops before any write
+        keep = a1_run.run_helper
+        a1_run.run_helper = lambda data: (NOT_READY_TEXT, "canned") if a1_run.WHICH == "check" else keep(data)   # use() puts it in the runner
+        try:
+            s, sim, stopped = osn.simulate(plan, libs, ad)
+        finally:
+            a1_run.run_helper = keep
+        writes = [e["name"] for e in s.events if e["kind"] == "service_out"].count("SET_FILE2")
+        (good if stopped and writes == 1 else bad).append("the read-only check says NOT READY: the session stops after it, no write step is sent")
+    for line in good:
+        say("PASS  one session: " + line)
+    for line in bad:
+        say("FAIL  one session: " + line)
+    if bad:
+        raise SystemExit("STOP: the one-session self-test failed. Nothing was sent to any device.")
+    say("The %d steps in ONE session on the simulated camera: every check passed. Nothing was sent to any device." % len(plan))
+
+
+def one_session_apply(what, plan, shown, applying):
+    """Every step in ONE USB session: one wait for the camera, the read-only check first (a run that writes), no replug. Stops at the first
+    step that is not done; a step whose undo did not complete always stops."""
+    try:
+        ready = wait_for_drive(True)
+    except KeyboardInterrupt:
+        ready = False
+    if not ready:
+        say()
+        say("STOPPED: the camera did not show up as a USB drive. Nothing was sent.")
+        raise SystemExit(1)
+    osn, ad = kit_adapter(plan)
+    libs = osn.libraries(plan, ad)
+    say()
+    say("All %d steps in ONE USB connection (no replug)%s. Each library is the pinned one; the session stops at the first step that is not"
+        % (len(plan), ", the read-only check first" if plan[0] == "check" else ""))
+    say("done. Before it, the whole plan runs on the simulated camera, and each library passes its own refusals and self-test.")
+    import platform
+    res = osn.run_live(plan, libs, ad, shown, first_clear=last_result_sha(),
+                       record={"which": "one_session", "model": a1_run.MODEL, "what": what,
+                               "pc": {"platform": platform.platform(), "python": sys.version.split()[0]}})
+    rec = res.get("one_session") or {}
+    for n, e in enumerate(rec.get("steps", []), 1):
+        say("Step %d (%s): %s." % (n, e.get("step"), e.get("text")))
+    if rec.get("done") == len(plan):
+        return
+    n = rec.get("stopped_at")
+    say()
+    say("STOPPED %s: %s." % ("at step %d (%s)" % (n, plan[n - 1]) if n else "before the first step", res.get("one_session_stop") or "see the lines above"))
+    checked = plan[0] == "check" and rec.get("done", 0) >= 1
+    written = rec.get("done", 0) - (1 if checked else 0)          # write steps that passed
+    if plan[0] == "check" and not checked:
+        say("The read-only check did not say READY (or did not finish): NOTHING WAS WRITTEN. Its lines are above.")
+        say("Start from a cold boot (battery out for 10 seconds) in %s, and run this again." % STILL)
+        say("(If a state or test of this kit is applied in this power-on, the check says NOT READY: put it back, or pull the battery, first.)")
+    elif written == 0:
+        say("No step of this run was %s. To be sure of the camera's state: cold boot it (battery out for 10 seconds)." % ("applied" if applying else "put back"))
+    else:
+        say("Steps before it are %s, the rest are not. To be sure of the camera's state: cold boot it (battery out for 10 seconds)."
+            % ("applied" if applying else "put back"))
+        say("If the camera does not take a second library in one session, run this again after a cold boot with --replug.")
+    ct6 = (rec.get("steps") or [{}])[-1].get("ct6") or {}
+    if ct6.get("library_sent") and ct6.get("library_on_camera_after") is not False:
+        say("This step's library may still be on the camera's service partition (a cold boot does not remove it). It is not loaded again")
+        say("  by itself, and the next run of any launcher of this kit deletes it before doing anything else.")
+    say("Please send the newest folders in camera_private.")
+    raise SystemExit(1)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=sorted(STEPS))
     ap.add_argument("--dry-run", action="store_true", help="show the steps and what each would send; nothing is sent")
     ap.add_argument("--no-screen", action="store_true", help="with apply or putback: without the screen steps (S16 and C19 / C20 and S17)")
-    ap.add_argument("--no-movie-session", action="store_true", help="with apply or screen: leave out the closing read-only session in movie mode")
+    ap.add_argument("--selftest", action="store_true", help="each step's self-test on the simulated camera, and the whole run as ONE simulated session; nothing is sent")
+    ap.add_argument("--replug", action="store_true", help="the old way: each step in its own USB session, with an unplug and replug in between "
+                                                          "(and the newest saved check_readonly must say READY first)")
+    ap.add_argument("--movie-check", action="store_true", help="after apply, screen or a test: end with the read-only dump in movie mode (a second connection)")
+    ap.add_argument("--no-movie-session", action="store_true", help="without the closing read-only session: the default since 2026-11-29 (kept for old launchers)")
     ap.add_argument("--no-meta", action="store_true", help="with apply: the encoder step without the MP4 header heights (N19); the headers keep saying 3840x2160")
     ap.add_argument("--no-si", action="store_true", help="with apply or putback: without the XAVC S-I 4K step (I19 / I20)")
     ap.add_argument("--real-rows", action="store_true", help="with apply or putback: the real-rows sensor step (R5 / R6) instead of L5 / L6")
     ap.add_argument("--panel-3x2", action="store_true", help="with apply, putback, screen or screen-putback: also the 3:2-panel screen words (W16 / W17); only if a dump read rear panel type 3")
     a = ap.parse_args()
+    if a.movie_check and a.no_movie_session:
+        raise SystemExit("--movie-check and --no-movie-session say opposite things. Nothing was sent.")
     whole = a.what in WHOLE
     if a.panel_3x2 and a.what not in ("apply", "putback", "screen", "screen-putback", "test3", "test4"):
         raise SystemExit("--panel-3x2 goes with apply, putback, screen or screen-putback. Nothing was sent.")
@@ -261,22 +393,36 @@ def main():
         p = a1_run.S3 / name
         if not p.is_file() or c.sha256(p.read_bytes()) != sha:
             raise SystemExit("%s is missing or is not the pinned build. Nothing was sent." % name)
-    say("A1 4.00, %s: %d steps" % (a.what, len(steps)))
+    movie = applying and a.movie_check
+    oplan = one_session_plan(steps, applying)          # (plan() is this script's step list)
+    say("A1 4.00, %s: %d steps, %s" % (a.what, len(steps), "one USB session per step, with a replug in between" if a.replug else
+                                       "all in ONE USB session" + (", after the read-only check in the same session" if applying else "")))
+    if not a.replug and applying:
+        say("  0. check  %s  (library %s...)" % ("the read-only check: nothing is written unless it says VERDICT READY", a1_run.PINS["check"][1][:16]))
     for n, k in enumerate(steps, 1):
         say("  %d. %s  %s  (library %s...)" % (n, k, a1_run.WRITE_STEPS[k][2], a1_run.WRITE_STEPS[k][1][:16]))
-    if applying and not a.no_movie_session:
+    if movie:
         say("  then one read-only session (dump) in Movie: it records the state for the report. Nothing is written in it.")
-    if a.dry_run:
-        for k in steps:
+    elif a.movie_check:
+        say("  (--movie-check goes with apply, screen or a test: there is no closing session after %s)" % a.what)
+    if a.dry_run or a.selftest:
+        mode = "--selftest" if a.selftest else "--dry-run"
+        for k in (oplan if not a.replug else steps):
             say()
-            say("--- %s, what the session would send:" % k)
-            r = subprocess.run([sys.executable, "-I", "-B", str(RUNNER), k, "--dry-run"], capture_output=True, text=True, encoding="utf8", errors="replace")
-            say(r.stdout.rstrip() or r.stderr.rstrip())
+            say("--- %s, %s:" % (k, "its self-test on the simulated camera" if a.selftest else "what the session would send"))
+            r = subprocess.run([sys.executable, "-I", "-B", str(RUNNER), k, mode], capture_output=True, text=True, encoding="utf8", errors="replace")
+            out = (r.stdout.rstrip() or r.stderr.rstrip()).splitlines()
+            say("\n".join(out[-4:] if a.selftest else out))
+            if r.returncode or (a.selftest and not any("all checks passed" in x for x in out)):
+                raise SystemExit("STOP: %s's %s failed:\n%s" % (k, mode, (r.stderr or r.stdout)[-1200:]))
+        if not a.replug:
+            say()
+            one_session_selftest(oplan)
         say()
-        say("Dry run only: nothing was sent to any device.")
+        say("Self-test only: nothing was sent to any device." if a.selftest else "Dry run only: nothing was sent to any device.")
         return
     chk = last_check()
-    if applying and (chk is None or not chk[1]):
+    if a.replug and applying and (chk is None or not chk[1]):     # in one session the check runs first in the same connection instead
         raise SystemExit("The newest saved read-only check of this kit %s. Run check_readonly first and get VERDICT READY. Nothing was sent."
                          % ("does not exist" if chk is None else "(%s) does not say READY" % chk[0]))
     say()
@@ -291,7 +437,7 @@ def main():
             say("  --real-rows: the first scaler keeps all 2,880 rows. Try it only after the default (squeezed) apply has worked on your camera.")
     else:
         say("It has to follow an apply of this kit (with the same --no-si / --real-rows choices).")
-    say("A cold boot (battery out for 10 seconds) returns the camera to stock. Whether the power switch alone does on the A1 is not known:")
+    say("A cold boot (battery out for 10 seconds) returns the camera to stock, and so, very likely, does the power switch on the A1:")
     say("so KEEP THE CAMERA SWITCHED ON from now until the script says it is finished.")
     if a.what in ("apply", "test0", "test1", "test2", "test3", "test4", "test5"):
         say("SteadyShot: set it to OFF for every test (and say so in your report if you also try Active).")
@@ -305,7 +451,9 @@ def main():
         raise SystemExit("Not %s. Nothing was sent." % FIRMWARE)
     if input("Type YES to write to the camera's memory: ").strip() != "YES":
         raise SystemExit("Not confirmed. Nothing was sent.")
-    for n, k in enumerate(steps, 1):
+    if not a.replug:
+        one_session_apply(a.what, oplan, FIRMWARE, applying)
+    for n, k in enumerate(steps if a.replug else (), 1):
         if not wait_for_drive(n == 1):
             raise SystemExit("The camera did not show up as a USB drive. Stopped before step %d (%s)." % (n, k))
         say()
@@ -368,15 +516,19 @@ def main():
         say("  Please report: the screen in each C3 state (a photo of something round helps), whether the focus frames sit right, and")
         say("  what the closing session says about the panel type.")
     if applying:
-        if a.no_movie_session:
+        say("Watch the screen when you set Movie: on the A1 a restart is quick (about 3 seconds: an odd or black picture, then the normal")
+        say("  one) and returns the camera to stock. The closing session reads the logs and says whether one happened.")
+        if not movie:
             say(">>> BEFORE you unplug: set %s. Then unplug USB." % MOVIE)
-        else:
-            movie_session()
+            say("  To find out afterwards whether the camera restarted: run dump_info before you switch it off.")
+        elif movie_session() == "restarted":
+            return
         say()
         say("Use only XAVC HS 4K, XAVC S 4K or XAVC S-I 4K at 24p (23.98p), or 25p on a PAL camera, while it is applied. 29.97p/30p shares")
         say("  the sensor's tall window and its picture records but its encoder is not set up: do not record it. Do not use 8K, 60p, 120p,")
         say("  S&Q, the Super 35 / APS-C crop or Proxy Recording.")
-        say("If the camera stops or restarts: do NOT pull the battery yet. Set the switch to Still, replug USB and run dump_info, then send camera_private.")
+        say("If the camera stops or restarts later: do NOT pull the battery or switch it off. Replug USB and run dump_info (it reads the logs")
+        say("  that say why), then send camera_private.")
         say("To return to stock: battery out for 10 seconds.")
 
 

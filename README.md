@@ -22,6 +22,24 @@ a resize override the A1 II has), so the A1 **may or may not** behave the same. 
 before the full apply. **Please run `test5_bottom_band` first and report what you see**: that one answer decides the next step for both
 cameras.
 
+### First A1 result (test5, 2026-11-29)
+
+test5 applied cleanly, then about 27 seconds after the camera left USB mode (when Movie started) the A1 **restarted itself** with the
+same forced exception as the A1 II ("S-Ele Refresh ng"). The restart takes about 3 seconds and the tester did not notice it; because
+every A1 power-on restores a saved boot snapshot, the camera came back completely stock, which looked as if switching to Movie had
+cleared the patch. It had not. So test5's answer on the A1 is **B**: the extra rows do not arrive. There is no need to repeat test5.
+
+**On the A1 a restart is easy to miss.** Watch the screen when you set Movie (an odd or black picture for a moment, then a normal one).
+The closing read-only session now reads the camera's logs and prints `THE CAMERA RESTARTED BY ITSELF` with the reason when it happens.
+
+## One USB connection, and the desktop window (2026-11-29, not run on an A1 yet)
+
+- **One connection for the whole run.** Every write launcher now sends all its steps in **one** USB connection: plug in once and leave the cable in until the script says it is finished. The script starts with this kit's read-only check (the same program `check_readonly` runs) in that connection and writes nothing unless it says VERDICT READY, so a separate `check_readonly` run first is no longer needed. Each step is still the same pinned program, checked the same way, and the run stops at the first step that does not end in DONE or NOTHING TO DO. This way of running has worked on an A7 IV and an FX2; **it has not run on an A1 yet**. If a run stops at its second step saying the camera may not take a second program in one session, cold boot and run it again with `--replug` added (the old way: one connection per step, with an unplug and replug between, after a saved READY check).
+- **The closing read-only session is now optional**: add `--movie-check` (or tick the box in the window or the app) to have it after an apply. Without it the script says what to do instead.
+- **The tests still end with the closing read-only session** (their launchers pass `--movie-check`): on this camera a restart is quick and easy to miss, and that session reads the logs that show one.
+- **The desktop window**: `windows/open_gate_window.cmd`, `macos/open_gate_window.command` and `linux/open_gate_window.sh` open a window with every write launcher as a button, the boxes *Replug between steps* and *Movie check after apply*, the extra options, Self-test and Dry run. It runs the same script as the launchers and asks its questions in dialogs; on macOS and Linux it asks for your password once per run. It needs a Python with Tk (python.org's installer has it). Not run with a camera yet; more in `desktop/README.md`.
+- **Android app 0.3**: the same one connection; a *Replug between steps* box and a *Movie dump after apply* box.
+
 ## Requirements
 
 - A1 with firmware **4.00** exactly (Menu, Setup, Version).
@@ -53,7 +71,7 @@ broke half-way: replug and run the same step with `--remove-only`).
 
 ## Order of work
 
-1. **`check_readonly`**: reads only. It must end in `VERDICT READY`; the write steps refuse to start otherwise.
+1. **`check_readonly`**: reads only. It must end in `VERDICT READY`. (Since 2026-11-29 every write launcher also runs this check first in its own connection and writes nothing unless it says READY.)
 2. **`test5_bottom_band`** (the important one). In Movie (XAVC HS 4K 24p), on a tripod, compare the **bottom edge** with the stock view:
    - **A)** a normal 16:9 picture framed about 9% **lower** than stock, no band, no restart: the sensor delivers its full height. Good news.
    - **B)** a purple/black band at the bottom (about 18% of the height) and/or a restart: only the 16:9 band's lines arrive.
@@ -61,20 +79,21 @@ broke half-way: replug and run the same step with `--remove-only`).
    Stripes or a colour cast in the extra rows are possible and are not the question. Put back with `test5_putback` or a cold boot.
 3. Optional: `test0_sensor_band` (only the sensor's window registers; the framing should move **up** about 9%), `test1_sensor_only`,
    `test2_real_rows_only`.
-4. **`open_gate_apply`**: the full state, six steps, each its own USB session (the script tells you when to unplug and replug), then
-   one closing read-only session in Movie. Variants: `open_gate_apply_no_screen`, `open_gate_apply_real_rows` (the first scaler keeps
+4. **`open_gate_apply`**: the full state, the read-only check and six steps in ONE USB connection (leave the cable in); with
+   `--movie-check` (or the window's box) then one closing read-only session in Movie. Variants: `open_gate_apply_no_screen`, `open_gate_apply_real_rows` (the first scaler keeps
    all 2,880 rows), `open_gate_apply_no_meta` (MP4 headers left at 3840x2160).
 5. `open_gate_putback` (or a cold boot) returns to stock. Press C3 until the preview is back at 3:2 before putting the screen steps back.
 
-If the camera restarts or freezes: do **not** pull the battery yet. Set the switch to Still, replug USB, run `dump_info`, then send the
-folder (see below). The dump copies the camera's own logs, which usually name the cause.
+If the camera restarts or freezes: do **not** pull the battery or switch it off (that wipes the logs). Replug USB and run `dump_info`,
+then send the folder (see below). The dump copies the camera's own logs, which name the cause and show whether a restart happened.
 
 ## While it is applied
 
 - Use only XAVC HS 4K, XAVC S 4K or XAVC S-I 4K at 24p (23.98p), or 25p on a PAL camera.
 - **8K cannot record** (the encoder step gives its memory class to the 4K modes). Put back or cold boot restores it.
 - Do not record 30p, 60p, 120p, S&Q, the Super 35 crop or with Proxy Recording.
-- Keep the camera switched on between the steps. Whether the power switch alone clears the patch on the A1 is not known.
+- Keep the camera switched on between the steps. Switching it off very likely clears the patch (every A1 power-on, even after a
+  battery pull, restores a saved boot snapshot), and so does any restart.
 - In Movie, C3 does not run its assigned function; it cycles the preview. Every 16:9 picture is shown at 3:2 on the screen and viewfinder.
 - Sony's XML metadata still says 3840x2160; the MP4 headers say 3840x2560.
 

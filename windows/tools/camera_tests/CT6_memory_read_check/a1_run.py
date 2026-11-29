@@ -65,6 +65,22 @@ WRITE_STEPS = {
     "T5": ("libJit_a1_T5.so", "5283b82cee6039bba3a175c981a1cf6d28cb1b8b2e6739ad571a44f1b60d2f66",
            "apply the diagnostic sensor step ogbb_a1_v1 (full-height sensor window, the stock-size picture taken from the bottom of the frame: test5)"),
     "T6": ("libJit_a1_T6.so", "cb706185ac8fa8e739f55adb31dbfa0935867c165c8df2ffa045d21d648b5530", "put back the diagnostic sensor step ogbb_a1_v1"),
+    # THE LADDER (2026-11-29, after test5 restarted the camera every time): test5's design with the stage N active rows down instead of 450
+    # (ogbb<N>_a1_v1, build/build_og_a1.py --bottom-rows N): the same 9 table sites and stored records, other picture records. a1_apply.py
+    # ladder runs them from N = 0 upwards and stops at the first restart: rung 0 restarting means the full-height tables alone stall the
+    # camera core; a later first restart measures how many rows below the stock band still arrive.
+    "D5": ("libJit_a1_D5.so", "6cda5e621f77f882cdf9583c8677de35a23d9b1c8d07def78911d26f289488c5", "apply ladder rung 0 (ogbb0_a1_v1: full-height sensor tables, the stock-size picture 0 rows lower)"),
+    "D6": ("libJit_a1_D6.so", "37bd0a19194f8ff1b19dc76de34d76e12006d458d2b5da0a4a03f45769c8e342", "put back ladder rung 0 (ogbb0_a1_v1)"),
+    "E5": ("libJit_a1_E5.so", "d713ab193c5124513ca6f0f8d353f1034e3fbed9a30084aae007f9791d0bb75b", "apply ladder rung 16 (ogbb16_a1_v1: full-height sensor tables, the stock-size picture 16 rows lower)"),
+    "E6": ("libJit_a1_E6.so", "eccb633a57ef8af7ee0241a6816f5a0dafca4344d682f96d37d48c525226f795", "put back ladder rung 16 (ogbb16_a1_v1)"),
+    "G5": ("libJit_a1_G5.so", "4cc5955c1e93c7d400a899c9ec5c8adad76659c40526e5f76ddfb63af041872f", "apply ladder rung 32 (ogbb32_a1_v1: full-height sensor tables, the stock-size picture 32 rows lower)"),
+    "G6": ("libJit_a1_G6.so", "e8ccfd4c3f76c4bc9bfa867fc16e274672977a67dca57199281826d4fd67dfcd", "put back ladder rung 32 (ogbb32_a1_v1)"),
+    "H5": ("libJit_a1_H5.so", "4c2105dd722da52df648e828d92cf2f32e08fd3c1321bab158dbdab644a50708", "apply ladder rung 64 (ogbb64_a1_v1: full-height sensor tables, the stock-size picture 64 rows lower)"),
+    "H6": ("libJit_a1_H6.so", "2f5003f135727828da2cfe3dcaad26dfc5423f484bd719c5d78c2393cca1f7e3", "put back ladder rung 64 (ogbb64_a1_v1)"),
+    "J5": ("libJit_a1_J5.so", "8deab15b2bfa30a3418fc3561888877ca700e6649fd6c500a7d7fd7551cdeac8", "apply ladder rung 128 (ogbb128_a1_v1: full-height sensor tables, the stock-size picture 128 rows lower)"),
+    "J6": ("libJit_a1_J6.so", "700707a45da1359cee797096b209949b75d0b4e1109453f3ac21ce1087f2bcf0", "put back ladder rung 128 (ogbb128_a1_v1)"),
+    "K5": ("libJit_a1_K5.so", "63049e56088f2c2cbc63e8681294ead6d6bb5b978a62d63ade9b78ab79cdda74", "apply ladder rung 256 (ogbb256_a1_v1: full-height sensor tables, the stock-size picture 256 rows lower)"),
+    "K6": ("libJit_a1_K6.so", "415bd79ae75cfcaab44d0805b1cece3412eb1cd06cf5dc55cd7a768f3685f3aa", "put back ladder rung 256 (ogbb256_a1_v1)"),
     "L16": ("libJit_a1_L16.so", "ece6a629f0ad7e8ad4523ed1f2b34f25a6f25f2a9dce394d1a5f7264d83c0951", "apply the output size outsz2560_a1_v1 (one word)"),
     "L17": ("libJit_a1_L17.so", "9a48fd4ae87c50e8c42346438ed04a4df994d443e75d7f1b38c4ba43cd3869b3", "put back the output size outsz2560_a1_v1"),
     # L19: the encoder side with the MP4 header heights (ogfile2560_hs_s_a1_v2: tkhd, stsd and Sony's PROF say 3840x2560). L20 puts back
@@ -86,7 +102,8 @@ WRITE_STEPS = {
     "C20": ("libJit_a1_C20.so", "b4e84002cbb78ce8401a97e45afd203051ef2e194f15da371b0aedd2e49b6199", "put back the C3 preview routine lcdcycle_a1_v1"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "C": 400, "N": 500, "I": 700, "R": 800, "W": 900, "B": 1000, "T": 1100}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "C": 400, "N": 500, "I": 700, "R": 800, "W": 900, "B": 1000, "T": 1100,
+                   "D": 1200, "E": 1300, "G": 1400, "H": 1500, "J": 1600, "K": 1700}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 WHICH = "check"
 DESIGN_MODES = ("0x820", "0x2820", "0x8c0", "0x28c0")
 

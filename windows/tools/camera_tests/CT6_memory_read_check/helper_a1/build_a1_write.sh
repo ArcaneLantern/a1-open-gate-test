@@ -21,7 +21,8 @@ CC=(../../../work/venv_zig/Scripts/python.exe -m ziglang cc -target aarch64-linu
     -fno-stack-protector -fno-builtin -fno-asynchronous-unwind-tables -Wl,-soname,libJit.so -Wl,--no-undefined -Wl,-z,now -g0 -s -Wl,-z,max-page-size=4096)
 SENSOR=(-DIMAGER=0x13399e0UL -DCTRL_DRVPARAM=0x684U -DREC=0x15cU)
 for L in 5 6; do
-  for PAIR in L:ogsq_a1_v1 R:ogh2880_a1_v1 B:fhband_a1_v1 T:ogbb_a1_v1; do
+  # D E G H J K (2026-11-29): the ladder, test5 with the stage 0 / 16 / 32 / 64 / 128 / 256 active rows down
+  for PAIR in L:ogsq_a1_v1 R:ogh2880_a1_v1 B:fhband_a1_v1 T:ogbb_a1_v1 D:ogbb0_a1_v1 E:ogbb16_a1_v1 G:ogbb32_a1_v1 H:ogbb64_a1_v1 J:ogbb128_a1_v1 K:ogbb256_a1_v1; do
     S="${PAIR%%:*}"; D="${PAIR##*:}"
     "${CC[@]}" -DLEVEL=$L "-DSITES_H=\"expected_sites_$D.h\"" "-DDESIGN_LABEL=\"$D\"" "${SENSOR[@]}" readcheck.c "$SEN" -o "$H/libJit_a1_$S$L.so"
   done
@@ -38,4 +39,4 @@ for L in 19 20; do
 done
 "${CC[@]}" -DLEVEL=19 '-DMP_H="expected_mp_ogfile2560_hs_s_a1_v1.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_a1_N19.so"
 cd "$H"
-for N in L5 L6 R5 R6 B5 B6 T5 T6 L16 L17 S16 S17 W16 W17 L19 L20 N19 I19 I20 C19 C20; do echo "$(sha256sum libJit_a1_$N.so | cut -d' ' -f1) $(stat -c %s libJit_a1_$N.so) $N"; done
+for N in L5 L6 R5 R6 B5 B6 T5 T6 D5 D6 E5 E6 G5 G6 H5 H6 J5 J6 K5 K6 L16 L17 S16 S17 W16 W17 L19 L20 N19 I19 I20 C19 C20; do echo "$(sha256sum libJit_a1_$N.so | cut -d' ' -f1) $(stat -c %s libJit_a1_$N.so) $N"; done

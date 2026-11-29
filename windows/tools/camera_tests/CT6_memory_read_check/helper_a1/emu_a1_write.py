@@ -160,13 +160,16 @@ def main():
     # ---- L5 / L6 (ogsq_a1_v1) and R5 / R6 (ogh2880_a1_v1): 13 table/record sites and the four stored records, NTSC or PAL
     des = {"L": design("ogsq_a1_v1"), "R": design("ogh2880_a1_v1"), "B": design("fhband_a1_v1"),      # B: kit v2's test0 (B5/B6)
            "T": design("ogbb_a1_v1")}                                                                      # T: kit v3's test5 (T5/T6)
+    # the ladder (2026-11-29): test5 with the stage 0 / 16 / 32 / 64 / 128 / 256 active rows down (D E G H J K, levels 5/6)
+    LADDER = {"D": 0, "E": 16, "G": 32, "H": 64, "J": 128, "K": 256}
+    des.update({k: design("ogbb%d_a1_v1" % n) for k, n in LADDER.items()})
 
     def recs_of(d):
         return {s: {int(m, 16): (RECS + v["index"] * REC, bytes.fromhex(v[s]["stock"]), bytes.fromhex(v[s]["design"])) for m, v in d["stored_records"].items()}
                 for s in ("ntsc", "pal")}
     recs = {k: recs_of(d) for k, d in des.items()}
     for s in ("ntsc", "pal"):                                       # the two designs start from the same stock records
-        assert all(recs["L"][s][m][1] == recs["R"][s][m][1] == recs["B"][s][m][1] == recs["T"][s][m][1] for m in recs["L"][s])
+        assert all(recs["L"][s][m][1] == recs[k][s][m][1] for m in recs["L"][s] for k in recs)
 
     def table_allowed(d):
         al = {}
@@ -200,7 +203,7 @@ def main():
         vals = [(mem.read(a, 1)[0], pr) for a, pr in allowed_for(kind, system).items()]
         return "stock" if all(v == pr[0] for v, pr in vals) else "new" if all(v == pr[1] for v, pr in vals) else "mixed"
     for kind, (sa, sb), title in (("L", ("L5", "L6"), "ogsq_a1_v1"), ("R", ("R5", "R6"), "ogh2880_a1_v1"), ("B", ("B5", "B6"), "fhband_a1_v1"),
-                                  ("T", ("T5", "T6"), "ogbb_a1_v1")):
+                                  ("T", ("T5", "T6"), "ogbb_a1_v1")) + tuple((k, (k + "5", k + "6"), "ogbb%d_a1_v1" % n) for k, n in LADDER.items()):
         La, Lb = lib(sa), lib(sb)
         nsites = len(des[kind]["patches"])
         for system in ("ntsc", "pal"):
@@ -236,19 +239,26 @@ def main():
     # the default and the real-rows step against each other: neither may write over the other's state
     B5, B6 = lib("B5"), lib("B6")
     T5, T6 = lib("T5"), lib("T6")
+    # the ladder: each rung against test5 and its neighbour, both ways, and each rung's put back on test5's and the neighbour's state
+    rungs = list(LADDER)
+    LADDER_CROSS = ()
+    for i, k in enumerate(rungs):
+        nb = rungs[i + 1] if i + 1 < len(rungs) else rungs[0]
+        LADDER_CROSS += ((T5, "T", lib(k + "5"), k + "5"), (lib(k + "5"), k, T5, "T5"), (lib(nb + "5"), nb, lib(k + "5"), k + "5"),
+                         (T5, "T", lib(k + "6"), k + "6"), (lib(nb + "5"), nb, lib(k + "6"), k + "6"), (lib(k + "5"), k, T6, "T6"))
     for a_lib, a_kind, b_lib, b_label in ((L5, "L", R5, "R5"), (R5, "R", L5, "L5"), (R5, "R", L6, "L6"), (L5, "L", R6, "R6"),
                                           (B5, "B", L5, "L5"), (B5, "B", R5, "R5"), (L5, "L", B5, "B5"), (R5, "R", B5, "B5"),
                                           (B5, "B", L6, "L6"),
                                           # kit v3: test5's step T5 against every other sensor step, both ways
                                           (T5, "T", L5, "L5"), (L5, "L", T5, "T5"), (T5, "T", R5, "R5"), (R5, "R", T5, "T5"),
                                           (T5, "T", B5, "B5"), (B5, "B", T5, "T5"), (T5, "T", L6, "L6"), (T5, "T", R6, "R6"),
-                                          (L5, "L", T6, "T6"), (R5, "R", T6, "T6")):
+                                          (L5, "L", T6, "T6"), (R5, "R", T6, "T6")) + LADDER_CROSS:
         mem = camera()
         go(a_lib, mem, allowed_for(a_kind, "ntsc"))
         before = mem.snapshot()
-        r, t = go(b_lib, mem, {**allowed_for("L", "ntsc"), **allowed_for("R", "ntsc"), **allowed_for("B", "ntsc"), **allowed_for("T", "ntsc")})
+        r, t = go(b_lib, mem, {k: v for kind in des for k, v in allowed_for(kind, "ntsc").items()})
         ok(not r.bad and r.n_writes == 0 and changed_only(mem, before, {}),
-           f"{b_label} on a camera holding {dict(L='L5', R='R5', B='B5', T='T5')[a_kind]}'s state: nothing is written")
+           f"{b_label} on a camera holding {a_kind}5's state: nothing is written")
     # B6 is test0's put back only. On a camera holding L5's state it finds its own 4 sites and L5's records at its 7 record offsets in its target
     # state (L5 wrote the same values there) and puts back exactly those, nothing else: the README says to use open_gate_putback or a cold
     # boot after anything but test0.

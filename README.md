@@ -32,6 +32,25 @@ cleared the patch. It had not. So test5's answer on the A1 is **B**: the extra r
 **On the A1 a restart is easy to miss.** Watch the screen when you set Movie (an odd or black picture for a moment, then a normal one).
 The closing read-only session now reads the camera's logs and prints `THE CAMERA RESTARTED BY ITSELF` with the reason when it happens.
 
+### Second A1 batch, and the next test: the ladder (2026-11-29)
+
+Your second batch (test5 four times, test0 twice) gave the same answer every time: **test5 restarts the camera as soon as the 4K movie
+view starts** (with the switch already on Movie, right at the end of the USB session), while **test0 runs stably in 4K Movie with the
+sensor at full height**. The patch is never cleared by the Still/Movie switch: it survives USB sessions and Still mode; only the restart
+clears it.
+
+So the sensor takes the full-height setting, but the rows below the usual 16:9 band never reach the camera core. One question is left
+before choosing the next approach, and **`test6_ladder`** answers it:
+
+- It runs test5's design with the picture taken **0, 16, 32, 64, 128 and 256 rows lower**, from the lowest up, and stops at the first restart.
+- **Start from a cold boot with the switch on Movie** (XAVC HS 4K 24p, or 25p on PAL; SteadyShot OFF) and the cable in. For each rung the
+  script writes in one connection, then asks you to **unplug, watch the screen for 15 seconds, and plug in again**; a read-only session
+  then reads whether the camera restarted. A rung that ran cleanly is put back before the next one.
+- **Rung 0 restarts** → the full-height setting itself stalls the camera, wherever the picture is taken. **A later rung restarts first** →
+  it measures how many extra rows the sensor really sends. Both answers are useful; a restart is harmless.
+- At the end it prints `LADDER RESULT` and saves `ladder_<time>.json` in `windows/camera_private`. Send that and the newest folders,
+  and say what the screen showed at each rung. Not run on a camera yet.
+
 ## One USB connection, and the desktop window (2026-11-29, not run on an A1 yet)
 
 - **One connection for the whole run.** Every write launcher now sends all its steps in **one** USB connection: plug in once and leave the cable in until the script says it is finished. The script starts with this kit's read-only check (the same program `check_readonly` runs) in that connection and writes nothing unless it says VERDICT READY, so a separate `check_readonly` run first is no longer needed. Each step is still the same pinned program, checked the same way, and the run stops at the first step that does not end in DONE or NOTHING TO DO. This way of running has worked on an A7 IV and an FX2; **it has not run on an A1 yet**. If a run stops at its second step saying the camera may not take a second program in one session, cold boot and run it again with `--replug` added (the old way: one connection per step, with an unplug and replug between, after a saved READY check).
@@ -78,7 +97,8 @@ broke half-way: replug and run the same step with `--remove-only`).
    - **B)** a purple/black band at the bottom (about 18% of the height) and/or a restart: only the 16:9 band's lines arrive.
 
    Stripes or a colour cast in the extra rows are possible and are not the question. Put back with `test5_putback` or a cold boot.
-3. Optional: `test0_sensor_band` (only the sensor's window registers; the framing should move **up** about 9%), `test1_sensor_only`,
+3. **`test6_ladder`** (after test5; cold boot, switch on **Movie**): see "the ladder" above.
+   Optional: `test0_sensor_band` (only the sensor's window registers; the framing should move **up** about 9%), `test1_sensor_only`,
    `test2_real_rows_only`.
 4. **`open_gate_apply`**: the full state, the read-only check and six steps in ONE USB connection (leave the cable in); with
    `--movie-check` (or the window's box) then one closing read-only session in Movie. Variants: `open_gate_apply_no_screen`, `open_gate_apply_real_rows` (the first scaler keeps

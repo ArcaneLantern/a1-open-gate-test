@@ -39,8 +39,13 @@ BUILD = "a1_400"
 REAL = "--real-rows" in sys.argv                     # variant: the first scaler keeps every row (the A7 IV's ogh2560_v1 form)
 BOTTOM = "--bottom-band" in sys.argv                  # diagnostic (the A7 IV's fhs3958b, F664/F665): full-height sensor frame and tables,
                                                       # stock-size first stage taken from the BOTTOM of the frame, everything after stock
-NAME = "ogbb_a1_v1" if BOTTOM else "ogh2880_a1_v1" if REAL else "ogsq_a1_v1"
-BOTTOM_ROWS = 450                                     # the stage starts 450 active rows down the 2,880-row frame (2880 - 2430)
+# --bottom-rows N (the ladder, 2026-11-29): the bottom-band diagnostic with the stage N active rows down instead of 450; design ogbb<N>_a1_v1.
+# N = 450 is test5's ogbb_a1_v1 itself (unchanged). The ladder measures how far below the stock band rows still arrive.
+LADDER = int(sys.argv[sys.argv.index("--bottom-rows") + 1]) if "--bottom-rows" in sys.argv else None
+BOTTOM = BOTTOM or LADDER is not None
+BOTTOM_ROWS = 450 if LADDER is None else LADDER       # the stage starts BOTTOM_ROWS active rows down the 2,880-row frame (450 = 2880 - 2430)
+assert 0 <= BOTTOM_ROWS <= 450, BOTTOM_ROWS
+NAME = ("ogbb_a1_v1" if BOTTOM_ROWS == 450 else "ogbb%d_a1_v1" % BOTTOM_ROWS) if BOTTOM else "ogh2880_a1_v1" if REAL else "ogsq_a1_v1"
 X = locate_file.locate(BUILD, "cpapp-b.bin").read_bytes()
 A = locate_file.locate("a7iv_602", "cpapp-b.bin").read_bytes()
 SHA = hashlib.sha256(X).hexdigest()

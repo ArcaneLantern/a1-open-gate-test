@@ -2,6 +2,7 @@
 
   python a1_apply.py test5 | test0 | test1 | test2  [--dry-run]                   (the diagnostics: run test5 first)
   python a1_apply.py putback-test5 | putback-test0  [--dry-run]                   (T6 / B6: put back test5 or test0 only)
+  python a1_apply.py ladder  [--dry-run | --selftest]       (after test5: test5's design with the picture 0..256 rows lower, rung by rung)
   python a1_apply.py apply    [--no-screen] [--no-meta] [--no-si] [--real-rows] [--panel-3x2] [--dry-run]
   python a1_apply.py putback  [--no-screen] [--no-si] [--real-rows] [--panel-3x2] [--dry-run]
   python a1_apply.py screen | screen-putback  [--panel-3x2] [--dry-run]
@@ -360,9 +361,154 @@ def one_session_apply(what, plan, shown, applying):
     raise SystemExit(1)
 
 
+# ------------------------------------------------------------ the ladder (2026-11-29)
+# test5 (the stage taken 450 rows down a full-height frame) restarted the camera every time its 4K pipeline ran (4 of 4), while test0 (the
+# sensor's window at full height, the stock stage) ran stably in 4K Movie (2 of 2). The ladder takes test5's design with the stage N rows
+# down, N = 0, 16, 32, 64, 128, 256 (the same 9 table sites and stored records as test5, other picture records), and runs them upwards
+# until the first restart:
+#   rung 0 restarts      -> the full-height tables alone stall the camera core, wherever the picture is taken (the frame height the
+#                           receiver is told), so the stage position is not the question
+#   first restart at N   -> rows arrive at least (previous rung) rows below the stock band's end, but not N: that measures the sensor's line
+#                           count in this mode, and rung 0 passing shows test5's own records were not the cause
+#   none up to 256       -> at least 256 more rows arrive; test5's 450 is the first known to fail
+LADDER = (("D", 0), ("E", 16), ("G", 32), ("H", 64), ("J", 128), ("K", 256))
+LADDER_VERSION = "ladder v1 (2026-11-29)"
+
+
+def rung_verdict(f):
+    """What the closing dump of one rung says: "restarted", "ran" (no restart, the camera in a 4K movie mode with the sensor at the
+    full-height window), "not tested" (no restart, but not in 4K Movie or not at full height) or "not known" (no logs)."""
+    rs = (f.get("restart") or {}).get("state")
+    if rs == "restarted":
+        return "restarted"
+    d = f.get("decoded") or {}
+    sw = d.get("sensor_window_registers_now") or {}
+    rv = d.get("resize_view") or {}
+    full = (sw.get("start_block") or {}).get("shadow") == 1 and (sw.get("half_height") or {}).get("shadow") == 30
+    if rs == "no restart" and rv.get("mode") in a1_run.DESIGN_MODES and full:
+        return "ran"
+    return "not known" if rs in (None, "not known") else "not tested"
+
+
+def ladder_reading(results):
+    """One paragraph: what the ladder's results say."""
+    ran = [n for n, v in results if v == "ran"]
+    fail = next((n for n, v in results if v == "restarted"), None)
+    if fail == 0:
+        return ("Rung 0 restarted the camera: the full-height tables stall the camera core even with the picture taken at its stock place. "
+                "The rows the receiver is told to expect (2,880) do not arrive; where the stage reads them is not the question.")
+    if fail is not None:
+        return ("First restart at rung %d, last clean run at rung %d: between %d and %d rows below the stock band's end still arrive from "
+                "the sensor in this mode; rung 0 running cleanly shows test5's records were not the cause." % (fail, ran[-1] if ran else 0, ran[-1] if ran else 0, fail))
+    if ran and ran[-1] == LADDER[-1][1]:
+        return "No restart up to rung 256: at least 256 rows below the stock band arrive; test5 (450) is the first known to fail."
+    return "The ladder did not reach a result (a rung was not tested in 4K Movie, or the dump did not finish)."
+
+
+def run_dump():
+    """The read-only dump in its own connection (after the unplug and replug). Returns the dump's facts, or None."""
+    cmd = [sys.executable, "-I", "-B", str(RUNNER), "dump", "--go", "--firmware-shown", FIRMWARE]
+    clear = last_result_sha()
+    if clear:
+        cmd += ["--clear-result", clear]
+    rc = subprocess.run(cmd).returncode
+    which, f = step_outcome()
+    return f if not rc and which == "dump" and f else None
+
+
+def ladder(a):
+    rungs = [(k, n) for k, n in LADDER]
+    for k, _ in rungs:
+        for s in (k + "5", k + "6"):
+            name, sha, _ = a1_run.WRITE_STEPS[s]
+            p = a1_run.S3 / name
+            if not p.is_file() or c.sha256(p.read_bytes()) != sha:
+                raise SystemExit("%s is missing or is not the pinned build. Nothing was sent." % name)
+    say("=" * 78)
+    say("A1 open gate kit, %s" % LADDER_VERSION)
+    say("=" * 78)
+    say("A1 4.00, ladder: %d rungs, from the lowest up, each:" % len(rungs))
+    say("  one USB session: the read-only check (nothing is written unless READY), then the rung; you unplug and watch the screen in Movie")
+    say("  for 15 seconds and plug in again; the read-only dump reads whether the camera restarted; a rung that ran cleanly is put back in")
+    say("  one more session before the next. The ladder stops at the first restart (the restart itself returns the camera to stock).")
+    for k, n in rungs:
+        say("  rung %3d: %s5 / %s6  %s  (library %s...)" % (n, k, k, a1_run.WRITE_STEPS[k + "5"][2], a1_run.WRITE_STEPS[k + "5"][1][:16]))
+    if a.dry_run or a.selftest:
+        mode = "--selftest" if a.selftest else "--dry-run"
+        for s in ["check", "dump"] + [k + x for k, _ in rungs for x in ("5", "6")]:
+            r = subprocess.run([sys.executable, "-I", "-B", str(RUNNER), s, mode], capture_output=True, text=True, encoding="utf8", errors="replace")
+            out = (r.stdout.rstrip() or r.stderr.rstrip()).splitlines()
+            good = not r.returncode and (not a.selftest or any("all checks passed" in x for x in out))
+            say("  %-5s %s %s" % (s, mode, "passed" if good else "FAILED"))
+            if not good:
+                raise SystemExit("STOP: %s's %s failed:\n%s" % (s, mode, (r.stderr or r.stdout)[-1200:]))
+        for p in (("check", rungs[0][0] + "5"), (rungs[0][0] + "6",)):       # each rung's two sessions, as ONE simulated session each
+            one_session_selftest(p)
+        say()
+        say("Self-test only: nothing was sent to any device." if a.selftest else "Dry run only: nothing was sent to any device.")
+        return
+    say()
+    say("This WRITES into the running camera's memory (not its firmware, not its settings). Each rung is a test; a restart is expected")
+    say("somewhere on the ladder and is harmless: the A1 comes back stock by itself in about 3 seconds.")
+    say("Before you go on: a camera that was COLD BOOTED (battery out for 10 seconds), the Still/Movie/S&Q switch on MOVIE, File Format")
+    say("XAVC HS 4K 24p (or 25p on a PAL camera), SteadyShot OFF, USB Connection Mode set to Mass Storage (MSC) if you can (if the camera")
+    say("asks which USB mode, choose Image Transfer (MSC)), and the USB cable connected. Keep the switch on Movie for the whole ladder.")
+    if input("Firmware version in the camera's menu: ").strip() != FIRMWARE:
+        raise SystemExit("Not %s. Nothing was sent." % FIRMWARE)
+    if input("Type YES to write to the camera's memory: ").strip() != "YES":
+        raise SystemExit("Not confirmed. Nothing was sent.")
+    results = []
+    for k, n in rungs:
+        say()
+        say("=" * 78)
+        say("RUNG %d (%s5): the stock-size picture %d rows lower in a full-height frame" % (n, k, n))
+        one_session_apply("ladder rung %d" % n, ("check", k + "5"), FIRMWARE, True)
+        say()
+        say(">>> 1. Unplug the USB cable now. Keep the switch on MOVIE.")
+        say(">>> 2. Watch the rear screen for 15 seconds: a picture, or a dark screen / lines / bars and then black (a restart)?")
+        say(">>> 3. Plug the USB cable in again (if the camera asks which USB mode, choose Image Transfer (MSC)).")
+        say("Waiting for the unplug and the replug (Ctrl+C to stop) ...")
+        if not wait_for_replug():
+            results.append((n, "not known"))
+            say("The camera did not come back as a USB drive. Stopping the ladder: cold boot the camera (battery out for 10 seconds).")
+            break
+        f = run_dump()
+        v = rung_verdict(f) if f else "not known"
+        results.append((n, v))
+        say()
+        if v == "restarted":
+            say("RUNG %d: THE CAMERA RESTARTED (the camera is stock again):" % n)
+            for ln in a1_run.restart_lines(f["restart"])[2:]:
+                say("  " + ln)
+            break
+        if v != "ran":
+            say("RUNG %d: %s. %s" % (n, v.upper(), "The dump did not finish." if not f else
+                "The dump found no restart, but the camera was not in a 4K movie mode with the sensor at the full-height window: was the switch on "
+                "Movie with File Format XAVC HS 4K 24p (or 25p)?"))
+            say("Putting the rung back and stopping the ladder; run it again from a cold boot.")
+            one_session_apply("ladder put back %d" % n, (k + "6",), FIRMWARE, False)
+            break
+        say("RUNG %d RAN CLEANLY in 4K Movie (no restart; the sensor at the full-height window). Putting it back before the next rung." % n)
+        one_session_apply("ladder put back %d" % n, (k + "6",), FIRMWARE, False)
+    say()
+    say("=" * 78)
+    say("LADDER RESULT: " + ", ".join("rung %d %s" % (n, v) for n, v in results))
+    reading = ladder_reading(results)
+    say(reading)
+    out = c.PRIVATE_ROOT / ("ladder_%s.json" % time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps({"kit": "a1", "firmware": FIRMWARE, "results": results, "reading": reading}, indent=1) + "\n", encoding="utf8")
+        say("Saved %s. Please send the newest folders in camera_private and this file, with what the screen showed at each rung." % out.name)
+    except OSError as exc:
+        say("Could not save the summary (%s); please copy the lines above." % exc)
+    say("The camera is stock now (each clean rung was put back; a restart puts everything back). A cold boot makes sure.")
+    say("(%s finished)" % LADDER_VERSION)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=sorted(STEPS))
+    ap.add_argument("what", choices=sorted(STEPS) + ["ladder"])
     ap.add_argument("--dry-run", action="store_true", help="show the steps and what each would send; nothing is sent")
     ap.add_argument("--no-screen", action="store_true", help="with apply or putback: without the screen steps (S16 and C19 / C20 and S17)")
     ap.add_argument("--selftest", action="store_true", help="each step's self-test on the simulated camera, and the whole run as ONE simulated session; nothing is sent")
@@ -377,6 +523,10 @@ def main():
     a = ap.parse_args()
     if a.movie_check and a.no_movie_session:
         raise SystemExit("--movie-check and --no-movie-session say opposite things. Nothing was sent.")
+    if a.what == "ladder":
+        if a.no_screen or a.no_si or a.real_rows or a.panel_3x2 or a.no_meta or a.replug:
+            raise SystemExit("ladder takes only --dry-run, --selftest (it has its own read-only dumps). Nothing was sent.")
+        return ladder(a)
     whole = a.what in WHOLE
     if a.panel_3x2 and a.what not in ("apply", "putback", "screen", "screen-putback", "test3", "test4"):
         raise SystemExit("--panel-3x2 goes with apply, putback, screen or screen-putback. Nothing was sent.")

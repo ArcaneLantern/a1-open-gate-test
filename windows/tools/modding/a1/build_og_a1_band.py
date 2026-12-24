@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Part of the A1 open gate test kit, https://github.com/ArcaneLantern/a1-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """A1 4.00 (port of build_og_a1m2_band.py to a1_400, 2026-11-28): diagnostic sensor design fhband_a1_v1 (the A7 IV's fhband_v1 idea): the sensor reads its full height, nothing else changes.
 
   C:\\Python313\\python.exe -B build\\build_og_a1m2_band.py

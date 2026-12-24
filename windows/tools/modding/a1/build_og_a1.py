@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Part of the A1 open gate test kit, https://github.com/ArcaneLantern/a1-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """A1 4.00 (a1_400) open gate, sensor and first-stage side: designs ogsq_a1_v1 / ogh2880_a1_v1 / ogbb_a1_v1 (A1 port, 2026-11-28).
 
   C:\\Python313\\python.exe -B build\\build_og_a1.py [--real-rows | --bottom-band] [--check]

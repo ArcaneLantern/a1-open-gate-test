@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Part of the A1 open gate test kit, https://github.com/ArcaneLantern/a1-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """A1 4.00 (ILCE-1): function-level emulation of the encoder-side designs of the A1 kit, stock against changed, in the A1's own av-cam.bin and
 libmpr.so (2026-11-28, modding/A1_PORT_ENCODER.md). The changes are applied in emulated memory only. Nothing here is hardware.
 

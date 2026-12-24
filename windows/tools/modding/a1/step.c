@@ -1,3 +1,9 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+ * Part of the A1 open gate test kit, https://github.com/ArcaneLantern/a1-open-gate-test; terms and credits in NOTICE.
+ * For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+ * never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
+ */
 /* lcdcycle_a1_v1: the step routine that the C3 hook in the A1 4.00 (ILCE-1) appFw.so calls (build/build_lcdcycle_a1.py).
  * It is the A7S III's lcdcycle_s3_v3 routine, which works on that camera and on the FX3 (the states are pairs of the picture-ratio
  * constants; the A1's coprocessor holds the A7S III's VDF code), extended so that it is right on either panel shape, because the A1's

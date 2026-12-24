@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Part of the A1 open gate test kit, https://github.com/ArcaneLantern/a1-open-gate-test; terms and credits in NOTICE.
+# For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
+# never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """A1 (ILCE-1) firmware 4.00: apply, or put back, the open-gate state in the camera's MEMORY.
 
   python a1_apply.py test5 | test0 | test1 | test2  [--dry-run]                   (the diagnostics: run test5 first)
@@ -506,7 +511,14 @@ def ladder(a):
     say("(%s finished)" % LADDER_VERSION)
 
 
+CREDIT = ["%s %s (build %s) - Copyright (C) 2026 Arcane Lantern, https://github.com/ArcaneLantern" % (c.KIT_NAME, c.KIT_VERSION, c.KIT_BUILD),
+          "GPL-3.0-only with additional terms (see NOTICE). No warranty: patching a camera is at your own risk."]
+
+
 def main():
+    for line in CREDIT:                                                     # Appropriate Legal Notices (GPL-3.0 section 0; NOTICE term 1b)
+        say(line)
+    say()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=sorted(STEPS) + ["ladder"])
     ap.add_argument("--dry-run", action="store_true", help="show the steps and what each would send; nothing is sent")

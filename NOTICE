@@ -75,8 +75,14 @@ Contributors keep the copyright in their own contributions, which are
 licensed under the GNU GPL version 3 as they were contributed; the
 additional terms above cover Arcane Lantern's material. Thank you to:
 
+  moonlitkat-beep         running the open gate and the ladder test on an
+                          A1, with the full logs (issue 2)
+  patrickronaghi          the tripod comparison on an A1 II which showed
+                          that the picture had not moved (A1 II kit,
+                          issue 2)
   Maximapple              keeping the device serial number out of the
-                          session log (pull request 1)
+                          session log (pull request 1); comparing the
+                          sensor tables of the A1 and the A1 II (issue 2)
   leogenot                the macOS layer this kit carries: the macOS
                           launchers, setup.command and run.sh, and the macOS
                           USB takeover from Apple's driver with its tests

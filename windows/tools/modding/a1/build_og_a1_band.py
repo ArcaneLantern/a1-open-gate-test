@@ -20,6 +20,9 @@ rows and takes the first lines the sensor sends.
   - A restart here would say the extra lines themselves upset the receiver (neither of the above).
 The four 4K modes' stored drive-parameter records are recomputed by the A1 II's own calculator with these cells (NTSC and PAL variants);
 +4..+7 stay 2/1/2/1. Nothing here has run on an A1 II.
+
+2026-12-24: the cells this design changes move the AUTOFOCUS rows only (build/a1_rows.py). The A1 II's test 0 measured a shift of 0.7 %, the 20
+extra autofocus rows. The test that moves the picture's own window is build/build_a1_window.py (fhband v2). This file only rebuilds v1.
 """
 import json
 import struct
@@ -50,7 +53,7 @@ def main():
     sites.append({"kind": "S", "addr": hex(lo), "old": bytes(old).hex(), "new": bytes(new).hex(), "where": "file",
                   "note": f"read-out table {base:#x}, rows of indices 2-5 (0x820, 0x2820, 0x8c0, 0x28c0): "
                           + ", ".join(f"field {f} {G.u16(old, 2 * f)} -> {v}" for f, v in ed.items())})
-    for off, (o, nv) in G.MATRIX_EDITS.items():
+    for off, (o, nv) in G.AF_EDITS.items():
         a = G.MATRIX + G.MROW * mrows[off] + 4 + G.MCOL
         sites.append({"kind": "S", "addr": hex(a), "old": "%02x" % o, "new": "%02x" % nv, "where": "file",
                       "note": f"register matrix row {mrows[off]} (shadow +{off:#x}), column 2 (sensor mode 0x14, the four 4K modes only): {o} -> {nv}"})
@@ -96,7 +99,7 @@ def main():
            "stored_record_note": "RAM, filled by the camera at start-up from the tables; records base = the drive-parameter object's +0x10 "
                                  "(emulation " + hex(f[0x10]) + ") + index x 0x15c",
            "stored_record_extra": []}
-    dst = ROOT / "modding/designs" / f"{NAME}.json"
+    dst = (G.OUTDIR or ROOT / "modding/designs") / f"{NAME}.json"
     dst.write_text(json.dumps(out, indent=1) + "\n", encoding="utf8", newline="\n")
     print(json.dumps(out["summary"]))
     print("wrote", dst)

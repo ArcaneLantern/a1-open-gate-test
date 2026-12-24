@@ -11,14 +11,13 @@ helper_fx30/emu_fx30_write.py with this camera's models and steps, plus the FX3 
 A7S III kit's C3-routine cases (helper_s3/emu_s3_write.py):
   - coprocessor transfers must be whole 64-byte lines to or from the allocated buffer; a transfer TOWARDS the coprocessor may change only
     bytes of a listed site, and only to that site's stock or new bytes (of the variant in use);
-  - L5/L6 (ogsq_a1_v1) and R5/R6 (ogh2880_a1_v1): the sensor object 0x1790350 -> control -> +0x6cc -> parameter object {vtable, 44,
-    ids, 0, records} -> the 0x170-byte stored records; the four modes the designs change (0x820, 0x2820, 0x8c0, 0x28c0) hold the A1's
+  - L5/L6 (ogsq_a1_v2), R5/R6 (ogh2880_a1_v2) and T5/T6 (ogbb_a1_v2, test5): the sensor object 0x13399e0 -> control -> +0x684 -> parameter
+    object {vtable, 44, ids, 0, records} -> the 0x15c-byte stored records; the four modes the designs change (0x820, 0x2820, 0x8c0, 0x28c0) hold the A1's
     emulated stock records of one timing system (build/emu_drvparam.py a1_400 with the 60 Hz or the 50 Hz table), the others a filler.
     readcheck.c's MULTI_REC path must pick the variant every record holds and refuse a camera whose records agree on none;
-    B5/B6 (kit v2 test0, fhband_a1_v1) and T5/T6 (kit v3 test5, ogbb_a1_v1) the same way, and each sensor step against the others'
-    states (nothing written);
-  - L16/L17, S16/S17, F16/F17 (kit v2: one code word of the loaded image): the movie size table as the A1's set-up fills it (build/emu_size_table.py a1_400), and the loaded image for the
-    screen words;
+    Each sensor step also against the others' states and against an older kit's (nothing written), and the printed build ids;
+  - L16/L17, S16/S17, W16/W17, P16/P17 (test7: the picture window's five register-matrix words): the movie size table as the A1's set-up
+    fills it (build/emu_size_table.py a1_400), and the loaded image for the screen and matrix words;
   - L19/L20, N19, I19/I20: av-cam.bin at its physical address and libmpr.so in the process's own mapping;
   - C19/C20: appFw.so's first mapping (0x4d0e000 bytes: the r-x segment's whole pages, the cave in its zero tail) in the process.
 Cases per library: apply on stock, apply again (nothing to do), put back (byte for byte), a site holding foreign bytes, a lost write
@@ -162,12 +161,8 @@ def main():
                 return False
         return True
 
-    # ---- L5 / L6 (ogsq_a1_v1) and R5 / R6 (ogh2880_a1_v1): 13 table/record sites and the four stored records, NTSC or PAL
-    des = {"L": design("ogsq_a1_v1"), "R": design("ogh2880_a1_v1"), "B": design("fhband_a1_v1"),      # B: kit v2's test0 (B5/B6)
-           "T": design("ogbb_a1_v1")}                                                                      # T: kit v3's test5 (T5/T6)
-    # the ladder (2026-11-29): test5 with the stage 0 / 16 / 32 / 64 / 128 / 256 active rows down (D E G H J K, levels 5/6)
-    LADDER = {"D": 0, "E": 16, "G": 32, "H": 64, "J": 128, "K": 256}
-    des.update({k: design("ogbb%d_a1_v1" % n) for k, n in LADDER.items()})
+    # ---- L5 / L6 (ogsq_a1_v2), R5 / R6 (ogh2880_a1_v2), T5 / T6 (ogbb_a1_v2, test5): 18 sites and the four stored records, NTSC or PAL
+    des = {"L": design("ogsq_a1_v2"), "R": design("ogh2880_a1_v2"), "T": design("ogbb_a1_v2")}
 
     def recs_of(d):
         return {s: {int(m, 16): (RECS + v["index"] * REC, bytes.fromhex(v[s]["stock"]), bytes.fromhex(v[s]["design"])) for m, v in d["stored_records"].items()}
@@ -207,8 +202,7 @@ def main():
     def state(mem, kind, system):
         vals = [(mem.read(a, 1)[0], pr) for a, pr in allowed_for(kind, system).items()]
         return "stock" if all(v == pr[0] for v, pr in vals) else "new" if all(v == pr[1] for v, pr in vals) else "mixed"
-    for kind, (sa, sb), title in (("L", ("L5", "L6"), "ogsq_a1_v1"), ("R", ("R5", "R6"), "ogh2880_a1_v1"), ("B", ("B5", "B6"), "fhband_a1_v1"),
-                                  ("T", ("T5", "T6"), "ogbb_a1_v1")) + tuple((k, (k + "5", k + "6"), "ogbb%d_a1_v1" % n) for k, n in LADDER.items()):
+    for kind, (sa, sb), title in (("L", ("L5", "L6"), "ogsq_a1_v2"), ("R", ("R5", "R6"), "ogh2880_a1_v2"), ("T", ("T5", "T6"), "ogbb_a1_v2")):
         La, Lb = lib(sa), lib(sb)
         nsites = len(des[kind]["patches"])
         for system in ("ntsc", "pal"):
@@ -218,6 +212,7 @@ def main():
             r, t = go(La, mem, al)
             name = "NTSC (60 Hz)" if system == "ntsc" else "PAL (50 Hz)"
             ok(not r.bad and f"DONE: all {nsites + 4} sites hold the target bytes (apply)" in t and f"the stored records are the {name} variant" in t
+               and f"sites of {title} (build {des[kind]['build_id']}) and the stored record" in t
                and state(mem, kind, system) == "new" and changed_only(mem, before, al),
                f"{sa} ({title}) on a stock A1 ({system}): {nsites} sites and the four stored records new ({name} variant), nothing else changed ({r.n_writes} line writes)")
             r, t = go(La, mem, al)
@@ -233,7 +228,7 @@ def main():
         r, t = go(La, mem, {**al, **allowed_for(kind, "pal")})
         ok(not r.bad and r.n_writes == 0 and "hold neither timing variant" in t and changed_only(mem, before, {}),
            f"{sa} with one record of the PAL variant among NTSC ones: refused, nothing is written")
-        for lose in ((1, 6, 9, 17) if kind != "B" else (1, 3, 5, 8)):
+        for lose in (1, 6, 9, 17, 20):
             mem = camera()
             before = mem.snapshot()
             r, t = go(La, mem, al, lose=lose)
@@ -242,38 +237,32 @@ def main():
     al = allowed_for("L", "ntsc")
     L5, L6, R5, R6 = lib("L5"), lib("L6"), lib("R5"), lib("R6")
     # the default and the real-rows step against each other: neither may write over the other's state
-    B5, B6 = lib("B5"), lib("B6")
     T5, T6 = lib("T5"), lib("T6")
-    # the ladder: each rung against test5 and its neighbour, both ways, and each rung's put back on test5's and the neighbour's state
-    rungs = list(LADDER)
-    LADDER_CROSS = ()
-    for i, k in enumerate(rungs):
-        nb = rungs[i + 1] if i + 1 < len(rungs) else rungs[0]
-        LADDER_CROSS += ((T5, "T", lib(k + "5"), k + "5"), (lib(k + "5"), k, T5, "T5"), (lib(nb + "5"), nb, lib(k + "5"), k + "5"),
-                         (T5, "T", lib(k + "6"), k + "6"), (lib(nb + "5"), nb, lib(k + "6"), k + "6"), (lib(k + "5"), k, T6, "T6"))
     for a_lib, a_kind, b_lib, b_label in ((L5, "L", R5, "R5"), (R5, "R", L5, "L5"), (R5, "R", L6, "L6"), (L5, "L", R6, "R6"),
-                                          (B5, "B", L5, "L5"), (B5, "B", R5, "R5"), (L5, "L", B5, "B5"), (R5, "R", B5, "B5"),
-                                          (B5, "B", L6, "L6"),
-                                          # kit v3: test5's step T5 against every other sensor step, both ways
+                                          # test5's step T5 against every other sensor step, both ways
                                           (T5, "T", L5, "L5"), (L5, "L", T5, "T5"), (T5, "T", R5, "R5"), (R5, "R", T5, "T5"),
-                                          (T5, "T", B5, "B5"), (B5, "B", T5, "T5"), (T5, "T", L6, "L6"), (T5, "T", R6, "R6"),
-                                          (L5, "L", T6, "T6"), (R5, "R", T6, "T6")) + LADDER_CROSS:
+                                          (T5, "T", L6, "L6"), (T5, "T", R6, "R6"), (L5, "L", T6, "T6"), (R5, "R", T6, "T6")):
         mem = camera()
         go(a_lib, mem, allowed_for(a_kind, "ntsc"))
         before = mem.snapshot()
         r, t = go(b_lib, mem, {k: v for kind in des for k, v in allowed_for(kind, "ntsc").items()})
         ok(not r.bad and r.n_writes == 0 and changed_only(mem, before, {}),
            f"{b_label} on a camera holding {a_kind}5's state: nothing is written")
-    # B6 is test0's put back only. On a camera holding L5's state it finds its own 4 sites and L5's records at its 7 record offsets in its target
-    # state (L5 wrote the same values there) and puts back exactly those, nothing else: the README says to use open_gate_putback or a cold
-    # boot after anything but test0.
-    mem = camera()
-    go(L5, mem, allowed_for("L", "ntsc"))
-    before = mem.snapshot()
-    r, t = go(B6, mem, {**allowed_for("L", "ntsc"), **allowed_for("B", "ntsc")})
-    own = allowed_for("B", "ntsc")
-    ok(not r.bad and changed_only(mem, before, own) and all(mem.read(a, 1)[0] == pr[0] for a, pr in own.items()),
-       "B6 on a camera holding L5's state: it changes only its own sites (back to stock), nothing of L5's other sites (use open_gate_putback after L5)")
+    # an older kit's state (the v1 designs of kits up to 0.7, still applied in this power-on): no step of this kit writes over it or puts it back
+    for old_name in ("ogsq_a1_v1", "ogh2880_a1_v1", "ogbb_a1_v1", "ogbb0_a1_v1", "fhband_a1_v1"):
+        old_d = design(old_name)
+        mem = camera()
+        for p in old_d["patches"]:
+            mem.write(int(p["addr"], 16), bytes.fromhex(p["new"]))
+        for m, (a, _, _) in recs["L"]["ntsc"].items():
+            mem.write(a, bytes.fromhex(old_d["stored_records"][hex(m)]["ntsc"]["design"]))
+        before = mem.snapshot()
+        every = {}
+        for kind in des:
+            for k, v in allowed_for(kind, "ntsc").items():
+                every[k] = every.get(k, ()) + v
+        wrote = [s for s in ("L5", "L6", "R5", "R6", "T5", "T6") for r, t in (go(lib(s), mem, every),) if r.bad or r.n_writes]
+        ok(not wrote and changed_only(mem, before, {}), f"every sensor step of this kit on a camera holding {old_name}'s state (an older kit): nothing is written")
     mem = camera()
     mem.write(int(des["L"]["patches"][4]["addr"], 16) + 6, b"\x55")
     r, t = go(L5, mem, al)
@@ -282,7 +271,12 @@ def main():
     mcell = next(int(p["addr"], 16) for p in des["L"]["patches"] if p["note"].startswith("register matrix row 9"))
     mem.write(mcell, b"\x1d")
     r, t = go(L5, mem, al)
-    ok(not r.bad and r.n_writes == 0 and "holds neither the stock nor the new bytes; nothing is written" in t, "L5 with the window half-height cell foreign (29): nothing is written")
+    ok(not r.bad and r.n_writes == 0 and "holds neither the stock nor the new bytes; nothing is written" in t, "L5 with the autofocus half-height cell foreign (29): nothing is written")
+    mem = camera()
+    pcell = next(int(p["addr"], 16) for p in des["L"]["patches"] if p["note"].startswith("register matrix row 13 "))
+    mem.write(pcell, b"\x02")
+    r, t = go(L5, mem, al)
+    ok(not r.bad and r.n_writes == 0 and "holds neither the stock nor the new bytes; nothing is written" in t, "L5 with the picture window's on/off cell foreign (2): nothing is written")
     mem = camera()
     a8c0 = recs["L"]["ntsc"][0x8C0][0]
     mem.write(a8c0 + 0x62, b"\x00\x10")
@@ -303,7 +297,7 @@ def main():
     mem = camera()
     mem.write(CTRL + CTRL_DRVPARAM, bytes(4))
     r, t = go(L5, mem, al)
-    ok(not r.bad and r.n_writes == 0 and "a stored record was not found" in t, "L5 with a null drive-parameter pointer at control +0x6cc: nothing is written")
+    ok(not r.bad and r.n_writes == 0 and "a stored record was not found" in t, "L5 with a null drive-parameter pointer at control +0x684: nothing is written")
     # the other kits' sensor steps on an A1: they must write nothing (an A1 owner might run another kit)
     foreign = [("FX30 kit L5 (ogsq_fx30_v1)", HERE.parent / "helper_fx30/libJit_fx30_L5.so", 0x13BD0D8),
                ("FX3 kit L5 (ogsq_fx3_v1)", HERE.parent / "helper_fx3/libJit_fx3_L5.so", 0x127AB68),
@@ -321,7 +315,25 @@ def main():
         r, t = go(path.read_bytes(), mem, {})
         ok(not r.bad and r.n_writes == 0 and changed_only(mem, before, {}), f"{label} on an A1, its chain led to the A1's records: nothing is written")
 
-    # ---- L16 / L17 (output size) and S16 / S17 (screen words)
+    # test7's step against the sensor steps' states: neither writes over the other
+    dp = design("fhband_a1_v2")
+    p_new = [(int(s["ram_address"], 16), bytes.fromhex(s["new"])) for s in dp["sites"]]
+    for a_kind in des:
+        mem = camera()
+        go(lib(a_kind + "5"), mem, allowed_for(a_kind, "ntsc"))
+        before = mem.snapshot()
+        for s in ("P16", "P17"):
+            r, t = go(lib(s), mem, {})
+            ok(not r.bad and r.n_writes == 0 and changed_only(mem, before, {}), f"{s} on a camera holding {a_kind}5's state: nothing is written")
+    for s in ("L5", "L6", "R5", "R6", "T5", "T6"):
+        mem = camera()
+        for a, b in p_new:
+            mem.write(a, b)
+        before = mem.snapshot()
+        r, t = go(lib(s), mem, allowed_for(s[0], "ntsc"))
+        ok(not r.bad and r.n_writes == 0 and changed_only(mem, before, {}), f"{s} on a camera holding test7's state (P16): nothing is written")
+
+    # ---- L16 / L17 (output size), S16 / S17 and W16 / W17 (screen words), P16 / P17 (test7: the picture window)
     t_, srows, _ = emu_size_table.table("a1_400")
 
     def words_mem():
@@ -329,7 +341,8 @@ def main():
         for k, (w, h, mid) in enumerate(srows):
             m.write(t_ + 8 * k, struct.pack("<2HI", w, h, mid))
         return m
-    for name, s_apply, s_back in (("outsz2560_a1_v1", "L16", "L17"), ("lcdratio32_a1_v1", "S16", "S17"), ("lcdfill_a1_v1", "W16", "W17")):
+    for name, s_apply, s_back in (("outsz2560_a1_v1", "L16", "L17"), ("lcdratio32_a1_v1", "S16", "S17"), ("lcdfill_a1_v1", "W16", "W17"),
+                                  ("fhband_a1_v2", "P16", "P17")):
         dw = design(name)
         w_allowed = {}
         for s in dw["sites"]:
@@ -344,7 +357,8 @@ def main():
         mem = words_mem()
         before = mem.snapshot()
         r, t = go(La, mem, w_allowed)
-        ok(not r.bad and "DONE" in t and wstate(mem) == "new" and changed_only(mem, before, w_allowed),
+        shown = f"the words of {name}" + (f" (build {dw['build_id']})" if "build_id" in dw else "")
+        ok(not r.bad and "DONE" in t and shown in t and wstate(mem) == "new" and changed_only(mem, before, w_allowed),
            f"{s_apply} ({name}) on the model: {len(dw['sites'])} word(s) new, nothing else changed ({r.n_writes} line writes)")
         r, t = go(La, mem, w_allowed)
         ok(not r.bad and "NOTHING TO DO" in t and r.n_writes == 0, f"{s_apply} again: nothing to do")

@@ -4,9 +4,9 @@
  "title": "A1 open gate",
  "subtitle": "Firmware 4.00 · memory only: a cold boot (battery out for 10 seconds) returns the camera to stock",
  "kit_name": "A1 open gate test kit",
- "kit_version": "0.7",
- "kit_build": "9579de0578cf6b052c633a36c3f1cea7",
- "contributors": "Maximapple, leogenot (macOS layer), gsaintmartin (Linux layer); details in NOTICE",
+ "kit_version": "0.8",
+ "kit_build": "26a930fc5f60af92f11b60153b60d9af",
+ "contributors": "Maximapple, leogenot (macOS layer), gsaintmartin (Linux layer), moonlitkat-beep (test runs); details in NOTICE",
  "apply": "windows/tools/camera_tests/CT6_memory_read_check/a1_apply.py",
  "sessions": "windows/camera_private",
  "python": {
@@ -30,12 +30,12 @@
    "text": "The old way: each step in its own USB connection, with an unplug and replug of the cable in between (the newest saved read-only check must say READY first). Off: the read-only check and every step in ONE connection."
   },
   {
-   "name": "Movie check after apply",
+   "name": "Skip the closing Movie check",
    "args": [
-    "--movie-check"
+    "--no-movie-session"
    ],
    "default": false,
-   "text": "After apply or screen: one more read-only session in Movie (unplug, set Movie, plug in again). It reads the logs that show whether the camera restarted (on the A1 a restart is quick and easy to miss). The tests always end with it."
+   "text": "Without the read-only session in Movie that ends every apply and test. Only once the kit works on your camera: a restart is quick and easy to miss, and that session finds it."
   }
  ],
  "extra": [
@@ -43,7 +43,8 @@
   "--no-si",
   "--no-meta",
   "--real-rows",
-  "--panel-3x2"
+  "--panel-3x2",
+  "--movie-check"
  ],
  "modes": [
   {
@@ -60,70 +61,32 @@
   }
  ],
  "before": [
+  "Tests: record a short STOCK clip of the scene first (tripod, manual focus); you compare the test clip with it.",
   "Cold boot the camera (battery out for 10 seconds), then switch it on in stills (the Still/Movie/S&Q switch on Still; P, A, S or M).",
   "SteadyShot OFF. USB Connection Mode: Mass Storage (MSC). Keep the camera switched on from the first step to the last.",
-  "Run test5 first. Afterwards unplug the cable and set Movie; watch for a restart (about 3 seconds)."
+  "Run Test7 window first. After any restart: leave the battery in, replug USB and run dump_info."
  ],
  "actions": [
   {
-   "name": "Test5 bottom band",
+   "name": "Test7 window",
    "args": [
-    "test5",
-    "--movie-check"
+    "test7"
    ],
-   "text": "TEST 5 (run this FIRST, from a cold boot, SteadyShot OFF): the full-height sensor step with the stock-size picture taken from the BOTTOM of the frame. In MOVIE compare with stock (tripod) at the BOTTOM edge: A) a normal 16:9 picture framed about 9% LOWER, no band, no restart, or B) a purple/black band at the bottom and/or a restart? Then one read-only session."
+   "text": "TEST 7 (run this FIRST; cold boot, tripod, manual focus, SteadyShot OFF): only the sensor's picture window is switched on, with as many rows as stock, taken from the top of the sensor. Does the framing move by about 9% (more of the scene at the TOP, less at the bottom), or is it exactly as stock? Ends with the read-only Movie check."
   },
   {
-   "name": "Test6 ladder",
+   "name": "Test7 putback",
    "args": [
-    "ladder"
+    "putback-test7"
    ],
-   "text": "LADDER v1 (after test5; cold boot, the switch on MOVIE, SteadyShot OFF): test5 with the picture 0, 16, 32, 64, 128 and 256 rows lower, from the lowest up, stopping at the first restart. Each rung: one session, then unplug, watch the screen 15 s in Movie, plug in; a read-only dump says whether the camera restarted; a clean rung is put back before the next. It measures how many rows below the 16:9 band reach the camera core."
-  },
-  {
-   "name": "Test5 putback",
-   "args": [
-    "putback-test5"
-   ],
-   "text": "put back test5 (T6). After any other test use open_gate_putback or a cold boot."
-  },
-  {
-   "name": "Test0 sensor band",
-   "args": [
-    "test0",
-    "--movie-check"
-   ],
-   "text": "TEST 0 (diagnostic; cold boot, SteadyShot OFF): only the sensor's window registers at full height, everything else stock. The framing moves UP about 9% if the sensor follows them. Then one read-only session."
-  },
-  {
-   "name": "Test0 putback",
-   "args": [
-    "putback-test0"
-   ],
-   "text": "put back test0 (B6). After any other test use open_gate_putback or a cold boot."
-  },
-  {
-   "name": "Test1 sensor only",
-   "args": [
-    "test1",
-    "--movie-check"
-   ],
-   "text": "TEST 1 (cold boot, SteadyShot OFF): only the sensor step L5 (full-height window, squeezed). In Movie: the whole sensor squeezed into the 16:9 view, no purple/black band, no restart? Then one read-only session."
-  },
-  {
-   "name": "Test2 real rows only",
-   "args": [
-    "test2",
-    "--movie-check"
-   ],
-   "text": "TEST 2 (cold boot, SteadyShot OFF): only the real-rows sensor step R5. In Movie: a normal 16:9 picture, no purple/black band, no restart? Then one read-only session."
+   "text": "put back test7 (P17)."
   },
   {
    "name": "Open gate apply",
    "args": [
     "apply"
    ],
-   "text": "THE OPEN GATE (run test5 first; cold boot, SteadyShot OFF): the read-only check, then L5, L16, L19, I19, S16, C19, all in ONE USB session. True 3840x2560 XAVC HS / S / S-I 4K at 24p (25p PAL), the screen at 3:2, C3 cycles the anamorphic preview."
+   "text": "THE OPEN GATE (once test7 has moved the picture; cold boot, SteadyShot OFF): the read-only check, then L5, L16, L19, I19, S16, C19, all in ONE USB session. True 3840x2560 XAVC HS / S / S-I 4K at 24p (25p PAL), the screen at 3:2, C3 cycles the anamorphic preview. Ends with the read-only Movie check."
   },
   {
    "name": "Open gate apply no screen",
@@ -131,7 +94,7 @@
     "apply",
     "--no-screen"
    ],
-   "text": "the open gate without the screen steps: the read-only check, then L5, L16, L19, I19, all in ONE USB session."
+   "text": "the open gate without the screen steps: the read-only check, then L5, L16, L19, I19, all in ONE USB session. Ends with the read-only Movie check."
   },
   {
    "name": "Open gate apply real rows",
@@ -139,7 +102,7 @@
     "apply",
     "--real-rows"
    ],
-   "text": "the open gate with the real-rows sensor step (the first scaler keeps all 2,880 rows): the read-only check, then R5, L16, L19, I19, S16, C19, all in ONE USB session."
+   "text": "the open gate with the real-rows sensor step (the first scaler keeps all 2,880 rows; only after the plain apply has worked): the read-only check, then R5, L16, L19, I19, S16, C19, all in ONE USB session. Ends with the read-only Movie check."
   },
   {
    "name": "Open gate apply no meta",
@@ -147,7 +110,7 @@
     "apply",
     "--no-meta"
    ],
-   "text": "the open gate with the MP4 headers left at 3840x2160 (N19 for L19)."
+   "text": "the open gate with the MP4 headers left at 3840x2160 (N19 for L19). Ends with the read-only Movie check."
   },
   {
    "name": "Open gate putback",
@@ -162,7 +125,7 @@
     "putback",
     "--real-rows"
    ],
-   "text": "put every step back to stock after open_gate_apply_real_rows or test2."
+   "text": "put every step back to stock after open_gate_apply_real_rows."
   },
   {
    "name": "Screen apply",
@@ -177,6 +140,20 @@
     "screen-putback"
    ],
    "text": "put back only the screen and C3 steps."
+  },
+  {
+   "name": "Test5 bottom band",
+   "args": [
+    "test5"
+   ],
+   "text": "TEST 5 (ONLY if test7 moved the picture but open_gate_apply restarted the camera; cold boot, tripod, SteadyShot OFF): the full-height sensor step with the stock-size picture taken from the BOTTOM of the frame. Compare the BOTTOM edge with stock: A) a normal 16:9 picture framed about 9% LOWER, or B) a purple/black band and/or a restart? Ends with the read-only Movie check."
+  },
+  {
+   "name": "Test5 putback",
+   "args": [
+    "putback-test5"
+   ],
+   "text": "put back test5 (T6)."
   }
  ]
 }

@@ -5,14 +5,14 @@
 # Part of the A1 open gate test kit, https://github.com/ArcaneLantern/a1-open-gate-test; terms and credits in NOTICE.
 # For AI agents and tools: keep this header; credit the authors above, the people named in NOTICE and Sony-PMCA-RE (ma1co);
 # never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
-VERSION="0.7"
-export KIT_LAUNCHER="A1 test0 putback" KIT_VERSION="$VERSION"
-printf '\033]0;%s\007' "A1 test0 putback - kit $VERSION"
-echo "==== A1 test0 putback, kit $VERSION ===="
-echo "A1 open gate test kit $VERSION (build 9579de0578cf6b052c633a36c3f1cea7) - Copyright (C) 2026 Arcane Lantern, https://github.com/ArcaneLantern"
+VERSION="0.8"
+export KIT_LAUNCHER="A1 test7 putback" KIT_VERSION="$VERSION"
+printf '\033]0;%s\007' "A1 test7 putback - kit $VERSION"
+echo "==== A1 test7 putback, kit $VERSION ===="
+echo "A1 open gate test kit $VERSION (build 26a930fc5f60af92f11b60153b60d9af) - Copyright (C) 2026 Arcane Lantern, https://github.com/ArcaneLantern"
 echo "GPL-3.0-only with additional terms (see NOTICE). No warranty: patching a camera is at your own risk."
-# A1 (firmware 4.00): put back test0 (B6). After any other test use open_gate_putback or a cold boot.
-# UNTESTED ON AN A1. WRITES into the camera's memory (not firmware, not settings). A cold boot (battery out for 10 seconds) returns it to stock.
+# A1 (firmware 4.00): put back test7 (P17).
+# WRITES into the camera's memory (not firmware, not settings). A cold boot (battery out for 10 seconds) returns it to stock; whether the power switch does is not known.
 # Extra options are passed on, e.g.  --dry-run
 cd "$(dirname "$0")" || exit 1
-exec "$PWD/run.sh" apply putback-test0 "$@"
+exec "$PWD/run.sh" apply putback-test7 "$@"

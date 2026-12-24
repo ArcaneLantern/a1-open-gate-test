@@ -50,7 +50,9 @@ OBJECT, CONTEXT, VIEW_OFF = 0x125E8E0, 0x124F808, 0x1884      # what the caller 
 H = 0x30000000                                      # harness block, outside the firmware's RAM
 OBJ, OBJ2, CTX, VIEW, OUT, STACK, RET = H, H + 0x1000, H + 0x10000, H + 0x20000, H + 0x21000, H + 0x80000, H + 0x90000
 DES = ROOT / "modding/designs"
-SENSOR = ("ogsq_a1_v1", "ogh2880_a1_v1")           # the sensor-side designs of the A1 kit (another builder's: build/build_og_a1.py)
+V = "v1" if "--v1" in sys.argv else "v2"           # v2 = the picture window's own registers (2026-12-24)
+SQ, RR = f"ogsq_a1_{V}", f"ogh2880_a1_{V}"
+SENSOR = (SQ, RR)           # the sensor-side designs of the A1 kit (another builder's: build/build_og_a1.py)
 
 
 def design_writes(name):
@@ -132,8 +134,8 @@ def main():
     res = {k: run(*v) for k, v in cases.items()}
     for mode in (0x820, 0x2820, 0x28C0):
         res[f"stock, movie request, mode {mode:#x}"] = run((), 0, mode)
-        if "ogsq_a1_v1" in have:
-            res[f"ogsq_a1_v1 + outsz, movie request, mode {mode:#x}"] = run(("ogsq_a1_v1", outsz), 0, mode)
+        if SQ in have:
+            res[f"{SQ} + outsz, movie request, mode {mode:#x}"] = run((SQ, outsz), 0, mode)
     for k, r in res.items():
         print("%-58s first scaler %dx%d (records %dx%d, %s); output %dx%d; stage %dx%d; flags %s; prints %d"
               % (k, *r["first_scaler_in_view"], *r["first_scaler_by_records"], "agree" if r["sizes_agree"] else "DIFFER", *r["output"], *r["first_stage"],
@@ -152,13 +154,13 @@ def main():
           res[f"outsz, {m}"]["output"] == [3840, 2560] and res[f"outsz, {m}"]["first_scaler_in_view"] == [4320, 2430])
     check("limited kind, stock: output 3840x2160 kept (the first-scaler picture is larger)", res[f"stock, {lim}"]["output"] == [3840, 2160])
     check("limited kind, outsz alone: the output height is cut to the first scaler's 2430 rows", res[f"outsz, {lim}"]["output"] == [3840, 2430])
-    if "ogsq_a1_v1" in have:
-        check("ogsq_a1_v1 + outsz, movie request: records still give 4320x2430 (the squeeze), output 3840x2560, in all four 4K modes",
-              all(r["first_scaler_in_view"] == [4320, 2430] and r["output"] == [3840, 2560] for k, r in res.items() if k.startswith("ogsq_a1_v1 + outsz, movie request")))
-        check("ogsq_a1_v1 + outsz, limited kind: output cut to 3840x2430", res[f"ogsq_a1_v1 + outsz, {lim}"]["output"] == [3840, 2430])
-    if "ogh2880_a1_v1" in have:
-        check("ogh2880_a1_v1 + outsz: records give 4320x2880 and the output stays 3840x2560 in both request kinds",
-              all(res[f"ogh2880_a1_v1 + outsz, {k}"]["first_scaler_in_view"] == [4320, 2880] and res[f"ogh2880_a1_v1 + outsz, {k}"]["output"] == [3840, 2560] for k in (m, lim)))
+    if SQ in have:
+        check(SQ + " + outsz, movie request: records still give 4320x2430 (the squeeze), output 3840x2560, in all four 4K modes",
+              all(r["first_scaler_in_view"] == [4320, 2430] and r["output"] == [3840, 2560] for k, r in res.items() if k.startswith(SQ + " + outsz, movie request")))
+        check(SQ + " + outsz, limited kind: output cut to 3840x2430", res[f"{SQ} + outsz, {lim}"]["output"] == [3840, 2430])
+    if RR in have:
+        check(RR + " + outsz: records give 4320x2880 and the output stays 3840x2560 in both request kinds",
+              all(res[f"{RR} + outsz, {k}"]["first_scaler_in_view"] == [4320, 2880] and res[f"{RR} + outsz, {k}"]["output"] == [3840, 2560] for k in (m, lim)))
     check("no case reaches a log print", all(r["log_prints"] == 0 for r in res.values()))
     verdict = {"override_step_exists": False, "fehold_design": "none (no such code on the A1)",
                "sensor_designs_run": have,
@@ -178,7 +180,7 @@ def main():
                              "view_output_size": hex(CONTEXT + VIEW_OFF + 0x48), "view_drive_mode": hex(CONTEXT + VIEW_OFF + 0x4C),
                              "record_size_reader": hex(RECORD_SIZE), "log_print": hex(PRINT)},
                "verdict": verdict, "cases": res, "checks": [{"check": n, "pass": v} for n, v in checks]}
-        (ROOT / "evidence/a1/rcinput_emu_a1.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf8", newline="\n")
+        (ROOT / ("evidence/a1/rcinput_emu_a1%s.json" % ("" if V == "v1" else "_" + V))).write_text(json.dumps(out, indent=1) + "\n", encoding="utf8", newline="\n")
     sys.exit(0 if ok else 1)
 
 

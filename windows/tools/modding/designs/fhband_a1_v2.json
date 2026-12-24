@@ -1,0 +1,167 @@
+{
+ "design": "fhband_a1_v2",
+ "build_id": "cd02b02f599e9b6ff5e94c16bd30fbfc",
+ "build": "a1_400",
+ "camera": "ILCE-1 (A1), firmware 4.00",
+ "title": "A1 test 7: the picture window of the 4K sensor mode switched on and moved to the top of the sensor, same number of rows as stock",
+ "kind": "ram_words",
+ "artifact": "cpapp-b.bin, its loaded image in coprocessor RAM: the words are in the file, the change is made in RAM only",
+ "artifact_sha256": "5c8528f46f5a8aa49179089c82b5944ef6b260a859e30a93f53a9b46c4208b12",
+ "generated_by": "build/build_a1_window.py",
+ "status": "built from the firmware files; the rows were counted with build/a1_rows.py; never run on a camera",
+ "table": "sensor register matrix 0xfc60d0 (32-byte rows: register pointer, one byte per column), column 2 = the four FF 4K modes",
+ "summary": {
+  "words": 5,
+  "guards": 14,
+  "window": {
+   "on": [
+    0,
+    1
+   ],
+   "start": [
+    382,
+    83
+   ],
+   "rows_div_4": [
+    1714,
+    613
+   ]
+  },
+  "rows_per_frame": {
+   "sent": 2725,
+   "tables_count": 2725,
+   "picture_stage_waits_for": 2725,
+   "autofocus_stage_waits_for": 2725,
+   "autofocus_rows": 263
+  },
+  "expected": {
+   "window registers obeyed": "a normal 16:9 picture whose framing is moved UP by about 9 % of the picture height",
+   "window registers not obeyed": "a picture exactly like stock: do not go on to the full height",
+   "restart": "the sensor sends something else with the window on: the dump says what"
+  }
+ },
+ "sites": [
+  {
+   "ram_address": "0xfc6134",
+   "old": "7e1f7e7e",
+   "new": "7e1f537e",
+   "note": "register matrix row 3 (sensor register 0x001f, shadow +0xc), columns 0 to 3: column 2 126 -> 83 (picture window: start, low byte)"
+  },
+  {
+   "ram_address": "0xfc6154",
+   "old": "01030101",
+   "new": "01030001",
+   "note": "register matrix row 4 (sensor register 0x0020, shadow +0x10), columns 0 to 3: column 2 1 -> 0 (picture window: start, high bits)"
+  },
+  {
+   "ram_address": "0xfc6174",
+   "old": "b220b2b2",
+   "new": "b22065b2",
+   "note": "register matrix row 5 (sensor register 0x0021, shadow +0x14), columns 0 to 3: column 2 178 -> 101 (picture window: rows / 4, low byte)"
+  },
+  {
+   "ram_address": "0xfc6194",
+   "old": "06020606",
+   "new": "06020206",
+   "note": "register matrix row 6 (sensor register 0x0022, shadow +0x18), columns 0 to 3: column 2 6 -> 2 (picture window: rows / 4, high bits)"
+  },
+  {
+   "ram_address": "0xfc6274",
+   "old": "00010000",
+   "new": "00010100",
+   "note": "register matrix row 13 (sensor register 0x0039, shadow +0x38), columns 0 to 3: column 2 0 -> 1 (picture window: on)"
+  }
+ ],
+ "guards": [
+  {
+   "ram_address": "0xfc6130",
+   "bytes": "70f40a01",
+   "note": "matrix row 3: its register pointer"
+  },
+  {
+   "ram_address": "0xfc6138",
+   "bytes": "cf3d3f377e7e7e3e2a7e3f7e7e0f127e",
+   "note": "matrix row 3: columns 4 to 19"
+  },
+  {
+   "ram_address": "0xfc6150",
+   "bytes": "74f40a01",
+   "note": "matrix row 4: its register pointer"
+  },
+  {
+   "ram_address": "0xfc6158",
+   "bytes": "03050505010101040401040101040401",
+   "note": "matrix row 4: columns 4 to 19"
+  },
+  {
+   "ram_address": "0xfc6170",
+   "bytes": "78f40a01",
+   "note": "matrix row 5: its register pointer"
+  },
+  {
+   "ram_address": "0xfc6178",
+   "bytes": "4d339912b2b2b27740b23bb2b24344b2",
+   "note": "matrix row 5: columns 4 to 19"
+  },
+  {
+   "ram_address": "0xfc6190",
+   "bytes": "7cf40a01",
+   "note": "matrix row 6: its register pointer"
+  },
+  {
+   "ram_address": "0xfc6198",
+   "bytes": "01030101060606020106010606010106",
+   "note": "matrix row 6: columns 4 to 19"
+  },
+  {
+   "ram_address": "0xfc61d4",
+   "bytes": "06080606",
+   "note": "matrix row 8 (shadow +0x20), columns 0 to 3: the autofocus rows' cell must be stock"
+  },
+  {
+   "ram_address": "0xfc61f4",
+   "bytes": "19171932",
+   "note": "matrix row 9 (shadow +0x24), columns 0 to 3: the autofocus rows' cell must be stock"
+  },
+  {
+   "ram_address": "0xfc6270",
+   "bytes": "9cf40a01",
+   "note": "matrix row 13: its register pointer"
+  },
+  {
+   "ram_address": "0xfc6278",
+   "bytes": "01010101000000010100010000010100",
+   "note": "matrix row 13: columns 4 to 19"
+  },
+  {
+   "ram_address": "0xfc6314",
+   "bytes": "68383a64",
+   "note": "matrix row 18 (shadow +0x90), columns 0 to 3: the autofocus rows' cell must be stock"
+  },
+  {
+   "ram_address": "0xfc6d78",
+   "bytes": "02000000020000000200000002000000",
+   "note": "column map: the four FF 4K modes use column 2"
+  }
+ ],
+ "word_regions": {
+  "FIT": [
+   "0xfc60d0",
+   "0xfc63d0"
+  ],
+  "FRAMES": [],
+  "guard_only": [
+   [
+    "0xfc6d70",
+    "0xfc6e20"
+   ]
+  ],
+  "note": "for a helper header in the gen_*_write.py form: sites only in the register matrix's first 24 rows, guards also in the column map"
+ },
+ "precondition": "written in USB Mass Storage, before the camera enters Movie; every other sensor step put back first",
+ "restore": "write the old words back, or take the battery out",
+ "not_shown": [
+  "that the 4K sensor mode obeys the window registers (no stock 4K mode switches them on)",
+  "anything on a camera"
+ ]
+}

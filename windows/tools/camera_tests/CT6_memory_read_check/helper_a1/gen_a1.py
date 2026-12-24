@@ -8,11 +8,13 @@
   C:\\Python313\\python.exe -B gen_a1.py
 
 helper_fx30/gen_fx30.py with this build's files, designs and addresses (modding/A1_PORT.md, evidence/a1/helper_constants.json). Everything
-the helper compares against is taken here from the extracted 4.00 update and from modding/designs/{ogsq_a1_v1, outsz2560_a1_v1,
+the helper compares against is taken here from the extracted 4.00 update and from modding/designs/{ogsq_a1_v2, outsz2560_a1_v1,
 ogfile2560_hs_s_a1_v2, lcdfill_a1_v1}.json. The helper holds no other constant about the camera except the addresses listed at the top of
 this file.
-  - The sensor design's 13 table/record/matrix sites are hard sites (stock or target, counted). The real-rows alternative (ogh2880_a1_v1)
+  - The sensor design's 18 table/record/matrix sites are hard sites (stock or target, counted). The real-rows alternative (ogh2880_a1_v2)
     has the same table and matrix bytes and other record bytes: its records read OTHER here (R5's own result says what it wrote).
+    Test 7 (fhband_a1_v2) writes five of the eight matrix cells, one of them with another value: while it is applied that cell reads OTHER and
+    the verdict is NOT READY, as it should be (put test 7 back, or battery out, before the full apply).
   - The four stored drive-parameter records are soft sites: the camera computes them at start-up (NTSC or PAL table) and keeps run-time
     bytes in them, so they need not equal the emulated ones; the check prints their bytes and the PC reads the design offsets.
   - The output-size words are soft (zero until a movie mode has run), the screen words soft (the screen step is optional).
@@ -32,7 +34,7 @@ DES = ROOT / "modding/designs"
 sys.path.insert(0, str(ROOT / "build"))
 
 BASE = 0x108000
-LABEL = "a1read_v1"                                   # the A1 II's a1m2read_v3 on the A1's addresses (the two logs in the dump build)
+LABEL = "a1read_v2"                                   # v1: the A1 II's a1m2read_v3 on the A1's addresses (the two logs in the dump build); v2 (kit 0.8): the picture window's five matrix cells
 CP_LO, CP_HI = 0xC0000, 0x2200000                     # coprocessor addresses a read may have: its logs, image and RAM tables (stored records end 0x20dea6c)
 AVCAM_PHYS, AVCAM_RESERVE = 0x401000000, "@0x401000000"   # kemco: memrsv=0x01000000@0x401000000:ex, as the A7 IV
 ID_FILES = {"/libmpr.so": "nflasha15/lib/libmpr.so", "/libsencore.so": "nflasha15/lib/libsencore.so", "/libJiritsu.so": "nflasha15/lib/libJiritsu.so"}
@@ -44,7 +46,7 @@ ID_PAGES = (0x128000, 0x256000, 0x348000, 0x897000)
 MATRIX, MATRIX_ROWS, MROW, COLMAP, IDS, NMODES = 0xFC60D0, 100, 32, 0xFC6D70, 0xCA6B8C, 44
 RECS, REC = 0x20DAE9C, 0x15C
 SIZE_TABLE = 0x14B7714
-DESIGNS = ("ogsq_a1_v1", "outsz2560_a1_v1", "ogfile2560_hs_s_a1_v2", "lcdratio32_a1_v1", "ogh2880_a1_v1", "lcdfill_a1_v1")
+DESIGNS = ("ogsq_a1_v2", "outsz2560_a1_v1", "ogfile2560_hs_s_a1_v2", "lcdratio32_a1_v1", "ogh2880_a1_v2", "lcdfill_a1_v1")
 UNIT, DESC, DSIZE, CLIP, NDESC = 0x38FB98, 0x38FC38, 0x90, 0x38DDEC, 689    # build_ogfile (a1_400; A1_PORT_ENCODER.md)
 PANEL_REAR, PANEL_EVF = 0x1585F60, 0x1586090          # rear panel type byte and the viewfinder's (2 = 4:3 expected on both; A1_PORT_SCREEN.md)
 # The pages the dump reads beyond the display pages (taken from the screen designs' sites and guards below, one page each):
@@ -55,6 +57,14 @@ DUMP_FIXED = (("shadow", 0x10AF000, 1), ("matrix", 0xFC6000, 1), ("sizetable", 0
               ("view", 0x1251000, 1), ("resizestate", 0x14CB000, 2),
               # the panel records: rear panel type byte 0x1585f60, viewfinder 0x1586090 (build/build_lcd_a1.py)
               ("paneltype", 0x1585000, 2))
+
+
+# The sensor cells of the 4K modes' matrix column (column 2): the picture window's own registers (0x001f/0x0020 start, 0x0021/0x0022 rows / 4,
+# 0x0039 on or off) and the three of the autofocus rows. Name -> matrix row; the values come from the image and the designs.
+OPEN_GATE_COLUMN = 2
+WINDOW_CELLS = (("picture_on", 13), ("picture_start_lo", 3), ("picture_start_hi", 4), ("picture_rows4_lo", 5), ("picture_rows4_hi", 6),
+                ("autofocus_start", 8), ("autofocus_half_height", 9), ("autofocus_reg_0x5d", 18))
+TEST7 = "fhband_a1_v2"
 
 
 def c_bytes(b):
@@ -71,7 +81,10 @@ def site_name(p):
         side = "left" if n.startswith("left") else "right"
         return ("record_28c0_" if "0x2820" in n.split(":")[0] else "record_8c0_") + side
     for k, v in (("crop", "crop"), ("stream-0", "window"), ("stream-1", "pdaf"), ("LC", "lc"), ("read-out", "readout"), ("geometry", "geometry"),
-                 ("register matrix row 8 ", "matrix_start"), ("register matrix row 9 ", "matrix_half"), ("register matrix row 18 ", "matrix_r90")):
+                 ("register matrix row 3 ", "matrix_win_start_lo"), ("register matrix row 4 ", "matrix_win_start_hi"),
+                 ("register matrix row 5 ", "matrix_win_rows_lo"), ("register matrix row 6 ", "matrix_win_rows_hi"),
+                 ("register matrix row 13 ", "matrix_win_on"), ("register matrix row 8 ", "matrix_start"),
+                 ("register matrix row 9 ", "matrix_half"), ("register matrix row 18 ", "matrix_r90")):
         if n.startswith(k):
             return v
     raise SystemExit("site without a name: " + n[:60])
@@ -109,7 +122,7 @@ def main():
         a, old, new = int(p["addr"], 16), bytes.fromhex(p["old"]), bytes.fromhex(p["new"])
         assert cp[a - BASE:a - BASE + len(old)] == old and len(old) == len(new)
         sites.append((site_name(p), a, old, new, 0))
-    assert len({s[0] for s in sites}) == 13
+    assert len({s[0] for s in sites}) == len(sites) == 18
     ids = list(struct.unpack_from("<%dI" % NMODES, cp, IDS - BASE))
     for m, sr in og["stored_records"].items():            # soft: computed at start-up, run-time bytes; the PC reads the design offsets
         assert sr["index"] == ids.index(int(m, 16))
@@ -194,14 +207,19 @@ def main():
     assert not any(cp[MATRIX - BASE + MROW * MATRIX_ROWS:MATRIX - BASE + MROW * (MATRIX_ROWS + 1)]) and MATRIX + MROW * (MATRIX_ROWS + 1) == COLMAP
     shadow0 = min(a for a, _ in matrix)
     emu = json.loads((ROOT / "evidence/a1/drvparam_stock_a1_400.json").read_text(encoding="utf8"))["modes"]
+    # each cell's value in the image, with the open gate (L5, R5, T5) and with test 7 (P16)
+    cell_at = lambda row: MATRIX + MROW * row + 4 + OPEN_GATE_COLUMN
+    og_new = {int(p["addr"], 16): bytes.fromhex(p["new"])[0] for p in og["patches"] if len(p["new"]) == 2}
+    t7_new = {int(s["ram_address"], 16) + k: v for s in design(TEST7)["sites"] for k, v in enumerate(bytes.fromhex(s["new"]))}
+    cells = {n: {"row": r, "shadow_offset": hex(matrix[r][0] - shadow0), "stock": cp[cell_at(r) - BASE], "open_gate": og_new[cell_at(r)],
+                 "test7": t7_new.get(cell_at(r), cp[cell_at(r) - BASE])} for n, r in WINDOW_CELLS}
+    assert {cell_at(r) for _, r in WINDOW_CELLS} == set(og_new)
     ref = {"about": "A1 4.00 reference data for reading an a1read dump; from cpapp-b.bin and build/emu_drvparam.py a1_400", "matrix_address": hex(MATRIX),
            "matrix_row_bytes": MROW, "matrix_columns": 28, "matrix": matrix, "column_map": list(struct.unpack_from("<%dI" % NMODES, cp, COLMAP - BASE)),
            "mode_ids": [hex(x) for x in ids], "records_address": hex(RECS), "record_size": REC, "shadow_first": hex(shadow0),
            "emulated_stock_records": {m: v["record"] for m, v in emu.items()}, "size_table_address": hex(SIZE_TABLE),
-           "stored_records_design": og["stored_records"], "stored_records_design_real_rows": rr["stored_records"], "open_gate_column": 2,
-           "window_cells": {"start_block": {"row": 8, "shadow_offset": "0x20", "stock": 6, "open_gate": 1},
-                            "half_height": {"row": 9, "shadow_offset": "0x24", "stock": 25, "open_gate": 30},
-                            "reg_0x90": {"row": 18, "shadow_offset": "0x90", "stock": 58, "open_gate": 63}},
+           "stored_records_design": og["stored_records"], "stored_records_design_real_rows": rr["stored_records"], "open_gate_column": OPEN_GATE_COLUMN,
+           "window_cells": cells,
            "window": {"stock_height": 2430, "design_height": og["summary"]["window"][1],
                       "record_offsets": {"height": "0x62", "pdaf_rows": "0x88", "lc4": "0xf2", "band": "0xfe", "readout_length": "0x13e",
                                          "lc6": "0x156", "sampling_ratio": "0x4"}},

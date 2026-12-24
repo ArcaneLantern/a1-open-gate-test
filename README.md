@@ -1,7 +1,8 @@
-# Sony A1 (ILCE-1) open gate test kit — firmware 4.00
+# Sony A1 (ILCE-1) open gate test kit 0.8 — firmware 4.00
 
-**UNTESTED. Nothing in this kit has run on an A1.** Every step was built from the A1's own firmware 4.00 files and checked in emulation
-only. It is a test kit for people who accept that.
+**A test kit: its sensor steps have not run on an A1 yet.** They were built from the A1's own firmware 4.00 files and checked in emulation
+only. The USB route and the other steps (the 3840 x 2560 output, the encoders, the screen, C3) have been applied on an A1 and ended in
+DONE, but nobody has recorded a clip with them yet. It is for people who accept that.
 
 What it aims for: a true **3840 x 2560 (3:2) recording of the whole sensor** in XAVC HS 4K, XAVC S 4K and XAVC S-I 4K at 24p (23.98p), or
 25p on a PAL camera, the live view shown at 3:2, and **C3 cycling an anamorphic de-squeeze preview** (3:2, 2:1, 2.25:1, 2.4:1).
@@ -9,57 +10,30 @@ What it aims for: a true **3840 x 2560 (3:2) recording of the whole sensor** in 
 Everything is written into the running camera's **memory** over USB. Nothing is written to the firmware or to the settings. A cold boot
 (battery out for 10 seconds) returns the camera to stock.
 
-## Read this first: what to expect
+## Right now: run `test7_window` first and tell us whether the picture moved
 
-The A1 II has the same sensor. Its kit uses the same sensor step as this one, and on the one A1 II that ran it:
+**Why every earlier kit restarted the camera.** The sensor settings those kits changed choose only the rows the *autofocus* reads. The
+*picture* has its own window in the sensor: an on/off switch, a first row and a number of rows. In the 4K modes that switch is off, and
+the sensor then always sends its 16:9 band. The camera had been told to wait for 2,880 rows. They never came, and a stage that waits for
+missing rows restarts the camera. The A1 II has the same sensor and did the same.
 
-- every step applied cleanly and the sensor took the new window,
-- the live view showed the picture moved up with an empty purple/black band at the bottom,
-- the camera then restarted itself (and came back stock; no harm done).
+Kit 0.8 switches the picture's window on and sets it. **What nobody knows yet is whether the sensor obeys it in the 4K movie mode**: none
+of Sony's own movie modes uses it for a picture taller than 16:9. `test7_window` finds out. It keeps the number of rows as it is, so
+nothing should have to wait for rows that are missing, and only takes them from the top of the sensor:
 
-The cause is not known yet. The A1's image processing side is an older generation than the A1 II's (its raw buffer is larger and it lacks
-a resize override the A1 II has), so the A1 **may or may not** behave the same. That is why this kit puts two small diagnostic tests
-before the full apply. **Please run `test5_bottom_band` first and report what you see**: that one answer decides the next step for both
-cameras.
+- **The picture moves by about 9% of its height** (more of the scene at the top, less at the bottom): the window works. Run
+  `open_gate_apply` next.
+- **The picture is framed exactly as stock**: the sensor ignores the window in this mode. Please report that and stop there.
 
-### First A1 result (test5, 2026-11-29)
+### What has run on an A1 so far
 
-test5 applied cleanly, then about 27 seconds after the camera left USB mode (when Movie started) the A1 **restarted itself** with the
-same forced exception as the A1 II ("S-Ele Refresh ng"). The restart takes about 3 seconds and the tester did not notice it; because
-every A1 power-on restores a saved boot snapshot, the camera came back completely stock, which looked as if switching to Movie had
-cleared the patch. It had not. So test5's answer on the A1 is **B**: the extra rows do not arrive. There is no need to repeat test5.
-
-**On the A1 a restart is easy to miss.** Watch the screen when you set Movie (an odd or black picture for a moment, then a normal one).
-The closing read-only session now reads the camera's logs and prints `THE CAMERA RESTARTED BY ITSELF` with the reason when it happens.
-
-### Second A1 batch, and the next test: the ladder (2026-11-29)
-
-Your second batch (test5 four times, test0 twice) gave the same answer every time: **test5 restarts the camera as soon as the 4K movie
-view starts** (with the switch already on Movie, right at the end of the USB session), while **test0 runs stably in 4K Movie with the
-sensor at full height**. The patch is never cleared by the Still/Movie switch: it survives USB sessions and Still mode; only the restart
-clears it.
-
-So the sensor takes the full-height setting, but the rows below the usual 16:9 band never reach the camera core. One question is left
-before choosing the next approach, and **`test6_ladder`** answers it:
-
-- It runs test5's design with the picture taken **0, 16, 32, 64, 128 and 256 rows lower**, from the lowest up, and stops at the first restart.
-- **Start from a cold boot with the switch on Movie** (XAVC HS 4K 24p, or 25p on PAL; SteadyShot OFF) and the cable in. For each rung the
-  script writes in one connection, then asks you to **unplug, watch the screen for 15 seconds, and plug in again**; a read-only session
-  then reads whether the camera restarted. A rung that ran cleanly is put back before the next one.
-- **Rung 0 restarts** → the full-height setting itself stalls the camera, wherever the picture is taken. **A later rung restarts first** →
-  it measures how many extra rows the sensor really sends. Both answers are useful; a restart is harmless.
-- At the end it prints `LADDER RESULT` and saves `ladder_<time>.json` in `windows/camera_private`. Send that and the newest folders,
-  and say what the screen showed at each rung. Not run on a camera yet.
-
-## One USB connection, and the desktop window (2026-11-29, not run on an A1 yet)
-
-- **One connection for the whole run.** Every write launcher now sends all its steps in **one** USB connection: plug in once and leave the cable in until the script says it is finished. The script starts with this kit's read-only check (the same program `check_readonly` runs) in that connection and writes nothing unless it says VERDICT READY, so a separate `check_readonly` run first is no longer needed. Each step is still the same pinned program, checked the same way, and the run stops at the first step that does not end in DONE or NOTHING TO DO. This way of running has worked on an A7 IV and an FX2; **it has not run on an A1 yet**. If a run stops at its second step saying the camera may not take a second program in one session, cold boot and run it again with `--replug` added (the old way: one connection per step, with an unplug and replug between, after a saved READY check).
-- **The closing read-only session is now optional**: add `--movie-check` (or tick the box in the window or the app) to have it after an apply. Without it the script says what to do instead.
-- **The tests still end with the closing read-only session** (their launchers pass `--movie-check`): on this camera a restart is quick and easy to miss, and that session reads the logs that show one.
-- **The desktop window**: `windows/open_gate_window.cmd`, `macos/open_gate_window.command` and `linux/open_gate_window.sh` open a window with every write launcher as a button, the boxes *Replug between steps* and *Movie check after apply*, the extra options, Self-test and Dry run. It runs the same script as the launchers and asks its questions in dialogs; on macOS and Linux it asks for your password once per run. It needs a Python with Tk (python.org's installer has it). Not run with a camera yet; more in `desktop/README.md`.
-- **Android app 0.3**: the same one connection; a *Replug between steps* box and a *Movie dump after apply* box.
-- **App 0.6 (2026-11-29): USB fix.** The app now sends every USB write to the camera in pieces of 16 KB, as a PC does. Before, a phone often failed to send the larger programs (about 50 KB) in one go: the run stopped with "The write got no answer" and the camera dropped off USB (seen on an A7S III tester's phone). The camera receives exactly the same data, and the kit's files are unchanged. Not run on a phone yet.
-- **App 0.4 (2026-11-29): new screen.** It scrolls at any text size, with *Setup* and *Log* tabs; *Self-test*, *Dry run*, *USB devices* and *Export logs* are under *Tools*; a run shows its last line, whether the camera is on USB and then the result in a bar at the bottom, and *Share zip* sends the exported logs from the phone. The buttons run the same steps as before.
+| Date (2026) | What ran | Result |
+|---|---|---|
+| 29 November | test 5 of the first kits, five times | every step DONE; the camera restarted each time the 4K movie view started |
+| 29 November | test 0 (only the autofocus rows), twice | ran stably, no restart |
+| 30 November | the ladder test: the normal-size picture taken 0 and then 16 rows lower | 0 rows lower ran; 16 rows lower restarted the camera. The sensor was sending its 16:9 band and nothing more |
+| 17 December | the whole open gate of the 29 November kit | all six steps DONE; the camera restarted two seconds after the closing check had ended, so the kit did not see it |
+| 17 December | the ladder again, 0 rows lower | **ran for more than 200 seconds. The kit said that this had restarted the camera, and that was wrong**: it had found the older restart in the camera's log. Fixed in this kit |
 
 ## Requirements
 
@@ -92,40 +66,73 @@ broke half-way: replug and run the same step with `--remove-only`).
 
 ## Order of work
 
-1. **`check_readonly`**: reads only. It must end in `VERDICT READY`. (Since 2026-11-29 every write launcher also runs this check first in its own connection and writes nothing unless it says READY.)
-2. **`test5_bottom_band`** (the important one). In Movie (XAVC HS 4K 24p), on a tripod, compare the **bottom edge** with the stock view:
-   - **A)** a normal 16:9 picture framed about 9% **lower** than stock, no band, no restart: the sensor delivers its full height. Good news.
-   - **B)** a purple/black band at the bottom (about 18% of the height) and/or a restart: only the 16:9 band's lines arrive.
-
-   Stripes or a colour cast in the extra rows are possible and are not the question. Put back with `test5_putback` or a cold boot.
-3. **`test6_ladder`** (after test5; cold boot, switch on **Movie**): see "the ladder" above.
-   Optional: `test0_sensor_band` (only the sensor's window registers; the framing should move **up** about 9%), `test1_sensor_only`,
-   `test2_real_rows_only`.
-4. **`open_gate_apply`**: the full state, the read-only check and six steps in ONE USB connection (leave the cable in); with
-   `--movie-check` (or the window's box) then one closing read-only session in Movie. Variants: `open_gate_apply_no_screen`, `open_gate_apply_real_rows` (the first scaler keeps
-   all 2,880 rows), `open_gate_apply_no_meta` (MP4 headers left at 3840x2160).
+1. **A stock clip to compare with.** Put the camera on a tripod in front of a scene with clear detail along the top and the bottom edge.
+   Movie, XAVC HS 4K at 24p (25p on PAL), SteadyShot Off, manual focus. Record 5 seconds. From here on, do not move the camera and do not
+   touch the focus or the zoom.
+2. **`test7_window`.** Set Still, cold boot (battery out for 10 seconds), connect USB and run it. It asks for the firmware version and a
+   typed YES, checks the camera first and writes nothing unless that check says `VERDICT READY`. Leave the cable in until the script asks
+   for the closing Movie check (below), and record the test clip there. Then compare the framing of the two clips.
+3. **`open_gate_apply`, only if test 7 moved the picture.** Put test 7 back first (`test7_putback`) or cold boot. It applies the whole state
+   in one USB connection: the sensor window at full height, the 3840 x 2560 output, the encoders, the screen and C3. You should see the
+   whole 3:2 picture on the screen, C3 should cycle the preview, and a recording should be 3840 x 2560.
+4. **`test5_bottom_band`, only if test 7 moved the picture but `open_gate_apply` restarted the camera.** It takes a normal-size picture from
+   the bottom of the full-height frame. Compare the **bottom edge** with stock: **A)** a normal 16:9 picture framed about 9% **lower**, or
+   **B)** a purple/black band and/or a restart.
 5. `open_gate_putback` (or a cold boot) returns to stock. Press C3 until the preview is back at 3:2 before putting the screen steps back.
 
-If the camera restarts or freezes: do **not** pull the battery or switch it off (that wipes the logs). Replug USB and run `dump_info`,
-then send the folder (see below). The dump copies the camera's own logs, which name the cause and show whether a restart happened.
+`check_readonly` only reads. Every launcher that applies something runs the same check by itself, so you only need it to see whether your
+camera is on the right firmware. Three more launchers are for later: `open_gate_apply_no_screen`, `open_gate_apply_real_rows` (the first
+scaler keeps all 2,880 rows; only after the plain apply has worked) and `open_gate_apply_no_meta` (the MP4 headers stay at 3840 x 2160).
+
+### The closing Movie check
+
+Every apply and every test ends with one more USB session that **only reads**. The script asks you to:
+
+1. unplug the cable and set **Movie** at 4K 24p (25p on PAL),
+2. watch the screen for 15 seconds and record a clip of 3 to 5 seconds,
+3. plug the cable in again, still in Movie, without switching the camera off.
+
+It then says whether the camera restarted since the steps were written, what the sensor's window registers hold, and what the panels
+report. It is always on now because a restart on this camera takes about 3 seconds and is easy to miss: an odd or dark picture for a
+moment, then a normal one, which is the stock camera again. Once the kit works on your camera you can leave the check out with
+`--no-movie-session` (in the window: *Skip the closing Movie check*).
+
+### If the camera restarts
+
+That is a result too, and it does no harm: the patch is only in memory, and the camera comes back stock. **Leave the battery in** and plug
+USB in again when the script asks. It reads the camera's own log, which says when the restart was. If no script is waiting any more, run
+`dump_info`. If the camera does not respond at all, take the battery out.
+
+## One USB connection, the desktop window and the phone app
+
+- **One connection for the whole run.** Plug in once and leave the cable in until the script asks for the closing check. The run stops at
+  the first step that does not end in DONE or NOTHING TO DO. This has run on an A1, an A7 IV and an FX2. If a run stops at its second step
+  because the camera does not take a second program in one session, cold boot and run it again with `--replug` (one connection per step,
+  after a saved READY check).
+- **The desktop window**: `windows/open_gate_window.cmd`, `macos/open_gate_window.command` and `linux/open_gate_window.sh` open a window
+  with every write launcher as a button, two boxes (*Replug between steps*, *Skip the closing Movie check*), the extra options, Self-test
+  and Dry run. It runs the same script as the launchers and asks its questions in dialogs; on macOS and Linux it asks for your password
+  once per run. It needs a Python with Tk (python.org's installer has it). Not run with a camera yet; more in `desktop/README.md`.
+- **The Android app 0.8** (`android/A1-OpenGate.apk`) carries exactly the files in `windows/tools` and runs them unchanged. Press **Test 7
+  (first)**, and **Open gate** only if the picture moved. *Self-test*, *Dry run*, *USB devices* and *Export logs* are under *Tools*. The
+  earlier app has run on an A1; this version has not run on a phone yet.
 
 ## While it is applied
 
 - Use only XAVC HS 4K, XAVC S 4K or XAVC S-I 4K at 24p (23.98p), or 25p on a PAL camera.
 - **8K cannot record** (the encoder step gives its memory class to the 4K modes). Put back or cold boot restores it.
-- Do not record 30p, 60p, 120p, S&Q, the Super 35 crop or with Proxy Recording.
-- Keep the camera switched on between the steps. Switching it off very likely clears the patch (every A1 power-on, even after a
-  battery pull, restores a saved boot snapshot), and so does any restart.
+- Do not record 30p, 60p, 120p, S&Q, the Super 35 crop or with Proxy Recording, and keep RAW output over HDMI off.
+- Keep the camera switched on from the first step to the last. The power switch only suspends this camera (its log goes on afterwards), and
+  whether the patch survives that is not known. A restart clears it, and so does taking the battery out for 10 seconds: do that when you want to be sure of stock.
 - In Movie, C3 does not run its assigned function; it cycles the preview. Every 16:9 picture is shown at 3:2 on the screen and viewfinder.
 - Sony's XML metadata still says 3840x2160; the MP4 headers say 3840x2560.
 
 ## What to send back
 
-Zip `windows/camera_private` (every OS writes there; the Android app has an Export logs button) and say:
-
-- what the screen showed in Movie after each test (a phone photo helps), and whether the camera restarted,
-- for a recording: the file's resolution and whether the picture is the whole 3:2 frame,
-- what the closing session printed about the panel type (the A1's panel shape is expected to be 4:3 but was not readable from the firmware).
+- The newest folders in `windows/camera_private`, zipped (every system writes there; the Android app has *Export logs*).
+- The stock clip and the test clip, or one frame from each, of the same scene from the same tripod position.
+- What the screen showed in Movie, and whether and when the camera restarted.
+- After `open_gate_apply`: the recording's resolution, whether it shows the whole 3:2 frame, and what C3 did.
 
 ## What is inside
 
@@ -135,7 +142,8 @@ them, and a pinned copy of Sony-PMCA-RE for the USB service login. `PORT_NOTES.m
 
 Safety rules the scripts keep: each library is checked against its pinned hash before it is sent; each step first compares the camera's
 bytes with the stock firmware's and writes nothing if anything differs; a step that fails half way puts back what it wrote; the camera's
-identity is checked by four code pages unique to A1 4.00.
+identity is checked by four code pages unique to A1 4.00. The builders refuse any design whose tables wait for more rows than the
+sensor's window sends.
 
 Licence: GPL-3.0 (see `LICENSE`). Use at your own risk.
 
@@ -153,6 +161,6 @@ If you use this work, or anything taken from it (code, designs, patch sites and 
 - keep the licence: a work based on this one stays GPL-3.0-only with the NOTICE terms, so it can't be relicensed (MIT, Apache or closed source);
 - don't use the name Arcane Lantern, or our contributors' names, to promote your work or in its name: "based on Arcane Lantern's work" with the link is the credit to give.
 
-Thank you to Maximapple, leogenot (macOS layer) and gsaintmartin (Linux layer). Sony-PMCA-RE (MIT, ma1co) is vendored in `windows/tools/third_party`. See NOTICE for every contribution and third-party licence.
+Thank you to moonlitkat-beep (test runs on an A1), patrickronaghi (the tripod comparison on an A1 II), Maximapple, leogenot (macOS layer) and gsaintmartin (Linux layer). Sony-PMCA-RE (MIT, ma1co) is vendored in `windows/tools/third_party`. See NOTICE for every contribution and third-party licence.
 
 Contributors keep the copyright in their own contributions (see NOTICE). Not affiliated with Sony. This kit comes with ABSOLUTELY NO WARRANTY; patching a camera is at your own risk.

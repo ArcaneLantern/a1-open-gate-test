@@ -25,7 +25,16 @@ What the sensor sends (register matrix: the slot at shadow +o holds the value of
   16:9 band and the full-height tables waited for rows that never came.
 
 What waits: the picture stage (record +0x2a0 = its last row) and the autofocus stage (layout +0xb4 = its last row). The rule gives every camera
-result so far: see RAN below. Nothing is written or sent to a camera.
+result of the window and autofocus designs so far: see RAN below. Nothing is written or sent to a camera.
+
+Where the picture window may start (2026-12-25, after kit 5.0 ran on an A1 II): in steps of 8 physical rows, counted from the mode's own band.
+  - every stock window of a movie sensor mode starts on the same place in a group of 8 rows as that mode's fixed band: 7 mod 8 in modes 0x14 and
+    0x17 (799, 1343, 975, 1335; the bands 527 and 519), 5 mod 8 in mode 0x12 (1341; the band 541). The three starts of the 4K sensor mode 0x14
+    (527, 799, 1343) are even the same place in a group of 16 rows
+  - the focus magnifier, the only code that moves the window, rounds its position down to 8 rows (A1 0x348b0c clears the low three bits; A1 II
+    0x3d4b64 divides by the step at object +0x6a6, which 0xa0d792 sets to 8)
+  - the designs of 2026-12-24 (v2) start at 83, 3 mod 8. On the camera they recorded without a restart, with a strong blue cast and a pattern that
+    repeats every 4 rows of the picture = 8 rows of the sensor. The v3 designs start at 79, which is also right in groups of 16.
 """
 import json
 import struct
@@ -42,9 +51,15 @@ LAYOUTS = {"a1m2_400": {"4K": (0xE18E14, 0xE190C4), 0x5020: (0xE1B914, 0xE1BBC4)
            "a1_400": {"4K": (0xC21E54,), 0x5020: (0xC23444,), "size": 0x270}}
 LAY_LAST, LAY_INDEX = 0xB4, 0x64                        # last row the autofocus stage waits for; which input interface it uses
 SHARED = ((0x274, 0x88, 17), (0x2B8, 0xCC, 7), (0x2D4, 0xE8, 7))      # record offset, layout offset, 32-bit words: the shared input interface
+STEP, PHASE = 8, {0x12: 5, 0x14: 7, 0x17: 7}            # the picture window's start, physical rows: PHASE mod STEP per movie sensor mode
+MAGNIFIER = {"a1_400": ((0x348B0C, "22f00700"),),       # bic r0, r2, #7
+             "a1m2_400": ((0xA0D70C, "4ff0080e"), (0xA0D792, "84f8a6e6"),                    # mov lr, #8 / strb lr, [r4, #0x6a6]
+                          (0x3D4B64, "94f8a606"), (0x3D4B6C, "91fbf0f1"), (0x3D4B70, "01fb00f5"))}      # ldrb r0 / sdiv r1, r1, r0 / mul r5, r1, r0
 # what ran on a camera (evidence/a1/tester_*, evidence/a1m2/tester_*): design -> True = ran, False = restarted
-RAN = {"fhband_a1m2_v1": True, "ogsq_a1m2_v1": False, "ogbb_a1m2_v1": False, "ogm2_a1m2_v1": False,
-       "ogsq_a1_v1": False, "ogbb0_a1_v1": True, "ogbb16_a1_v1": False}
+RAN = {"fhband_a1m2_v1": True, "ogsq_a1m2_v1": False, "ogbb_a1m2_v1": False, "ogm2_a1m2_v1": False, "fhband_a1m2_v2": True, "ogsq_a1m2_v2": True,
+       "ogm2_a1m2_v2": False, "ogsq_a1_v1": False, "ogbb0_a1_v1": True, "ogbb16_a1_v1": False}
+CLEAN = {"fhband_a1m2_v1": True, "ogbb0_a1_v1": True, "fhband_a1m2_v2": False, "ogsq_a1m2_v2": False}       # False = blue cast and bands
+OTHER_FAULT = {"ogm2_a1m2_v2"}                          # restarted although no stage waits for a missing row: the mode swap has another fault
 
 
 class Image:
@@ -109,6 +124,18 @@ def check_stock(G):
             assert (w["A"], w["B"]) == (382, 1714), (hex(m), w)
         seen[c] = w
     assert (on_b, on_a) == (5, 4), (on_b, on_a)
+    starts, gap = {}, {}                                # where the window and the fixed band start, per movie sensor mode
+    for on in (1, 0):
+        for i, m in enumerate(ids):
+            w, s0, lc = seen[im.column(i)], im.row(G.S0, i), im.row(G.LC, i)
+            if w["mode"] in PHASE and w["on"] == on:
+                first = lc[4] - BINNING[w["mode"]] * s0[11]                                 # the first row sent
+                a = w["A"] if on else first - gap[w["mode"]]
+                assert gap.setdefault(w["mode"], first - a) == first - a, (hex(m), first, a)
+                starts.setdefault(w["mode"], set()).add(a)
+    assert all(a % STEP == PHASE[k] for k, v in starts.items() for a in v) and set(starts) == set(PHASE), starts
+    for a, code in MAGNIFIER[G.BUILD]:
+        assert im.rd(a, len(code) // 2).hex() == code, hex(a)
     k4 = im.window(G.MCOL)
     assert k4 == {"mode": 0x14, "on": 0, "A": 382, "B": 1714, "s": 6, "n": 25, "n33": 58}, k4
     # the records and layouts of the movie pairs count in these rows
@@ -127,7 +154,8 @@ def check_stock(G):
             assert interface_differs(im, pair["L"], a) == [], hex(a)
         assert im.u16(a + LAY_INDEX) == 0
     return {"columns with a picture window that obey 4B = rows + 2": on_b, "of them A = LC[4] - binning x lead - 4": on_a,
-            "columns whose autofocus rows follow n": af, "movie records that count in these rows": recs}
+            "columns whose autofocus rows follow n": af, "movie records that count in these rows": recs,
+            "window and band starts on the 8-row step": sum(len(v) for v in starts.values())}
 
 
 def interface_differs(im, rec, lay):
@@ -165,6 +193,8 @@ def rows_of(G, sites, mode=0x8C0):
            "picture_stage_waits_for": max(im.u16(r + 0x2A0) for r in recs) + 1, "autofocus_stage_waits_for": max(im.u16(a + LAY_LAST) for a in lays) + 1,
            "autofocus_rows_in_record": im.u16(recs[0] + 0x290), "picture_starts_at": im.u16(recs[0] + 0x2B6),
            "picture_rows_start_at": af + s0[10], "shared_interface_differs": interface_differs(im, recs[0], lays[0])}
+    if w["on"]:
+        out["window_start_off_step"] = (w["A"] - PHASE[w["mode"]]) % STEP
     assert len({im.u16(r + 0x290) for r in recs}) == len({im.u16(r + 0x2B6) for r in recs}) == 1
     return out
 
@@ -177,12 +207,19 @@ def faults(r):
     return out
 
 
-def require(G, sites, modes, label=""):
-    """For the builders: no stage may wait for a row the sensor does not send, in any of the modes. Returns one mode's rows."""
+def picture_faults(r):
+    k = r.get("window_start_off_step", 0)
+    return [f"the picture window starts at {r['window']['A']}, {k} rows off the sensor's {STEP}-row step: blue cast and bands"] if k else []
+
+
+def require(G, sites, modes, label="", old=False):
+    """For the builders: no stage may wait for a row the sensor does not send, and the picture window starts on the sensor's 8-row step, in every
+    one of the modes. old = a design of 2026-12-24, rebuilt as it was (its start is off the step). Returns one mode's rows."""
     r = None
     for m in modes:
         r = rows_of(G, sites, m)
         assert not faults(r), (label, hex(m), faults(r))
+        assert old or not picture_faults(r), (label, hex(m), picture_faults(r))
     return r
 
 
@@ -200,13 +237,15 @@ def main():
             if tag not in f.stem or not f.stem.startswith(("fhband", "og")) or f.stem.startswith(("ogfile", "ogfilesi")):
                 continue
             r = rows_of(G, design_sites(f.stem))
-            bad = faults(r)
-            seen = RAN.get(f.stem)
-            agree = "" if seen is None else "   | camera: " + ("ran" if seen else "restarted") + (" = as the rule says" if seen == (not bad) else "  !! THE RULE SAYS OTHERWISE")
-            ok &= seen is None or seen == (not bad)
+            bad, blue = faults(r), picture_faults(r)
+            seen, clean = RAN.get(f.stem), CLEAN.get(f.stem)
+            good = seen is None or f.stem in OTHER_FAULT or (seen == (not bad) and (clean is None or clean == (not blue)))
+            agree = "" if seen is None else "   | camera: " + ("ran" if seen else "restarted") + ("" if clean is None else ", clean picture" if clean else ", blue cast and bands")
+            agree += "" if seen is None else " (another fault than missing rows)" if f.stem in OTHER_FAULT else " = as the rules say" if good else "  !! THE RULES SAY OTHERWISE"
+            ok &= good
             print("   %-20s sent %4d  picture stage %4d  autofocus stage %4d  -> %s%s"
-                  % (f.stem, r["sent"], r["picture_stage_waits_for"], r["autofocus_stage_waits_for"], "; ".join(bad) or "no stage waits for a missing row", agree))
-    print("every camera result agrees with the rule" if ok else "!! A CAMERA RESULT DISAGREES WITH THE RULE")
+                  % (f.stem, r["sent"], r["picture_stage_waits_for"], r["autofocus_stage_waits_for"], "; ".join(bad + blue) or "no stage waits for a missing row", agree))
+    print("every camera result agrees with the rules" if ok else "!! A CAMERA RESULT DISAGREES WITH THE RULES")
     return 0 if ok else 1
 
 

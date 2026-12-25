@@ -1,6 +1,6 @@
 {
- "design": "fhband_a1_v2",
- "build_id": "cd02b02f599e9b6ff5e94c16bd30fbfc",
+ "design": "fhband_a1_v3",
+ "build_id": "8c2c983cff3b9a97135b9e7ff8e64dda",
  "build": "a1_400",
  "camera": "ILCE-1 (A1), firmware 4.00",
  "title": "A1 test 7: the picture window of the 4K sensor mode switched on and moved to the top of the sensor, same number of rows as stock",
@@ -20,7 +20,7 @@
    ],
    "start": [
     382,
-    83
+    79
    ],
    "rows_div_4": [
     1714,
@@ -37,15 +37,16 @@
   "expected": {
    "window registers obeyed": "a normal 16:9 picture whose framing is moved UP by about 9 % of the picture height",
    "window registers not obeyed": "a picture exactly like stock: do not go on to the full height",
-   "restart": "the sensor sends something else with the window on: the dump says what"
+   "restart": "the sensor sends something else with the window on: the dump says what",
+   "blue cast or bands": "the start row is not the whole cause: do not go on to the full height"
   }
  },
  "sites": [
   {
    "ram_address": "0xfc6134",
    "old": "7e1f7e7e",
-   "new": "7e1f537e",
-   "note": "register matrix row 3 (sensor register 0x001f, shadow +0xc), columns 0 to 3: column 2 126 -> 83 (picture window: start, low byte)"
+   "new": "7e1f4f7e",
+   "note": "register matrix row 3 (sensor register 0x001f, shadow +0xc), columns 0 to 3: column 2 126 -> 79 (picture window: start, low byte)"
   },
   {
    "ram_address": "0xfc6154",
@@ -161,7 +162,7 @@
  "precondition": "written in USB Mass Storage, before the camera enters Movie; every other sensor step put back first",
  "restore": "write the old words back, or take the battery out",
  "not_shown": [
-  "that the 4K sensor mode obeys the window registers (no stock 4K mode switches them on)",
-  "anything on a camera"
+  "a clean picture: the start row is worked out from Sony's own tables and code, not seen on a camera (v2, start 83, ran on an A1 II with a blue cast and bands)",
+  "anything else on a camera"
  ]
 }

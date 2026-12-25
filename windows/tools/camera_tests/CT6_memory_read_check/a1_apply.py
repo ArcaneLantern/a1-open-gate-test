@@ -42,17 +42,23 @@ other steps have (with the kit of 29 November 2026: every one ended in DONE). Ho
 
   WHY TEST 7 COMES FIRST. The kits before 0.8 changed only the sensor's AUTOFOCUS rows and left the picture window off: the sensor went on
   sending its 16:9 band while the tables waited for 2,880 rows, and a stage that waits for rows that never come restarts the camera ('S-Ele
-  Refresh ng'). moonlitkat-beep's runs on an A1 and patrickronaghi's tripod comparison on an A1 II (the same sensor) showed it. No stock mode
-  opens this window taller than 16:9 at the 4K setting, so whether the sensor does it is still to be seen:
-    test7  P16 only (fhband_a1_v2): the picture window on, with as many rows as stock, taken from the top of the sensor. No stage can run
-           out of rows. If the sensor obeys the registers, the framing moves by about 9% of the picture height: more of the scene at the
-           TOP, less at the bottom. If it stays as stock, the registers do nothing in this mode.
-    apply  the full open gate, once test7 has moved the picture
-    test5  T5 only (ogbb_a1_v2): the full height, with the stock-size picture taken from the BOTTOM of the frame: only if test7 works and
+  Refresh ng'). moonlitkat-beep's runs on an A1 and patrickronaghi's tripod comparison on an A1 II (the same sensor) showed it. Kit 0.8
+  switched the window on. It has not run on an A1, but an A1 II recorded with the same values, for whole clips and without a restart
+  (jacky5ting-ops, issue 4 of the A1 II kit): there the rows arrive.
+
+  THE START ROW (kit 0.10). Those clips had a strong blue cast and fine bands that repeat every 8 sensor rows. Sony's own windows in this read-out
+  setting all start 7 rows after a multiple of 8, and the focus magnifier's code rounds its position down to 8 rows; kit 0.8 started on row 83,
+  four rows off that step. This kit starts on row 79. That is worked out from the firmware and has not run on a camera, so the small test
+  comes first again:
+    test7  P16 only (fhband_a1_v3): the picture window on, with as many rows as stock, taken from the top of the sensor. No stage can run
+           out of rows. The framing moves by about 9% of the picture height: more of the scene at the TOP, less at the bottom. The colours
+           must be normal: a blue cast or fine bands mean that the start row is still wrong.
+    apply  the full open gate, once test7 gives a clean picture
+    test5  T5 only (ogbb_a1_v3): the full height, with the stock-size picture taken from the BOTTOM of the frame: only if test7 works and
            the full apply restarts. It shows whether the rows below the stock band arrive.
   Each ends with the closing Movie check. A restart is harmless (the patch is memory only; the camera comes back stock).
 
-  apply    L5 sensor side (ogsq_a1_v2), L16 output size (outsz2560_a1_v1), L19 encoder side (ogfile2560_hs_s_a1_v2), I19 XAVC S-I 4K
+  apply    L5 sensor side (ogsq_a1_v3), L16 output size (outsz2560_a1_v1), L19 encoder side (ogfile2560_hs_s_a1_v2), I19 XAVC S-I 4K
            (ogfilesi2560_a1_v1), S16 screen at 3:2 (lcdratio32_a1_v1), C19 the C3 preview routine (lcdcycle_a1_v1).
            --no-screen leaves out S16 and C19; --no-meta uses N19 (the MP4 headers keep 3840x2160); --no-si leaves out I19;
            --real-rows uses R5 for L5; --panel-3x2 adds W16 (lcdfill_a1_v1). A step that finds its bytes already applied says NOTHING
@@ -64,6 +70,11 @@ other steps have (with the kit of 29 November 2026: every one ended in DONE). Ho
 The closing Movie check: the script asks you to unplug, watch the picture in Movie and plug in again, and runs the read-only dump itself. It
 says whether the camera restarted after the steps (restart_log.py), and reads what the four stored records program, the sensor's window
 registers, the resize view, the panel type, the screen state and the camera's logs. Nothing is written in that session.
+
+WHAT DONE IS WORTH (kit 0.9, 2026-12-24; found with zve10ii-open-gate-test issue 17): every place was written, and read back from the camera, in
+that USB session. It holds until the camera restarts: then the steps are gone. A camera that restarts by itself leaves USB and comes back, which
+looks like an unplug from here if it is away for GONE seconds or more. So the texts say to run dump_info before the camera is switched off or the
+battery comes out: its last lines tell the two apart. The sentences stand in what_it_says.py.
 
 Rules it keeps:
 - It writes only after the read-only check of this kit says VERDICT READY: in the same session (the default), or, with --replug, the
@@ -88,6 +99,7 @@ sys.path.insert(0, str(HERE))
 import ct1_common as c  # noqa: E402
 import a1_run  # noqa: E402
 import restart_log  # noqa: E402
+import what_it_says  # noqa: E402
 
 FIRMWARE = a1_run.FIRMWARE
 STEPS = {"apply": ("L5", "L16", "L19", "I19"), "putback": ("I20", "L20", "L17", "L6"), "screen": ("S16", "C19"), "screen-putback": ("C20", "S17"),
@@ -95,7 +107,7 @@ STEPS = {"apply": ("L5", "L16", "L19", "I19"), "putback": ("I20", "L20", "L17", 
          "test7": ("P16",), "putback-test7": ("P17",), "test5": ("T5",), "putback-test5": ("T6",)}
 TESTS = ("test7", "test5")
 WHOLE = ("apply", "putback")
-HELPER_LABEL = "a1read_v2 "                       # the read-only helper of this kit: a check made with another kit does not count
+HELPER_LABEL = "a1read_v3 "                       # the read-only helper of this kit: a check made with another kit does not count
 RUNNER = HERE / "a1_run.py"
 LISTER = HERE.parent / "CT1_usb_first_contact" / "ct1_stage2_service.py"
 STILL = "still images (the Still/Movie/S&Q switch under the mode dial on Still; the mode dial on P, A, S or M)"
@@ -174,11 +186,14 @@ def wait_for_drive(first, timeout=600):
 
 
 GONE = 8                                          # seconds in a row without the camera on USB that count as an unplug
+AWAY = ("(A camera that restarts by itself leaves USB and comes back too. If that takes %d seconds or more, this goes on before you have unplugged "
+        "anything, and the dump says so.)" % GONE)
 
 
 def wait_for_replug(timeout=900, state=None, clock=time):
     """Wait until the cable was out (no camera on USB for GONE seconds in a row) and the camera shows up as a USB drive again. False on
-    timeout. When a session ends, the camera leaves USB by itself and is back as a drive within 1 to 3 seconds: that is not a replug."""
+    timeout. When a session ends, the camera leaves USB by itself and is back as a drive within 1 to 3 seconds: that is not a replug. A camera that
+    restarts by itself leaves USB and comes back too; when that takes longer it looks like a replug, and the dump tells the two apart."""
     state = state or usb_state
     end, since, out = clock.time() + timeout, None, False
     while clock.time() <= end:
@@ -190,7 +205,8 @@ def wait_for_replug(timeout=900, state=None, clock=time):
             return True
         elif since is not None and not out:
             since = None
-            say("(The camera is back on USB after a moment; after a session it does that by itself. Still waiting: unplug the cable and leave it out while you look.)")
+            say("(The camera is back on USB after a moment. After a session it does that by itself, and a camera that restarts does it too: the closing check will")
+            say(" say so. Still waiting: unplug the cable and leave it out while you look.)")
         clock.sleep(1)
     return False
 
@@ -224,7 +240,7 @@ def replug_selftest():
     try:
         own = ((2, "service"), (3, "other"))                  # the end of a session, as every saved log shows it
         bus = FakeBus(*own, (999, "drive"))
-        cases.append((not wait_for_replug(60, bus.state, bus) and len(said) == 1, "the camera's own re-connect after a session is not taken for a replug"))
+        cases.append((not wait_for_replug(60, bus.state, bus) and len(said) == 2, "the camera's own re-connect after a session is not taken for a replug"))
         bus = FakeBus(*own, (10, "drive"), (20, "other"), (999, "drive"))
         cases.append((wait_for_replug(60, bus.state, bus) and bus.now >= 35, "a real unplug and replug after it is"))
         bus = FakeBus((1, "service"), (30, "other"), (999, "drive"))
@@ -247,23 +263,25 @@ def saw_4k_movie(f):
     return (d.get("resize_view") or {}).get("mode") in a1_run.DESIGN_MODES or (d.get("sensor_window_registers_now") or {}).get("state") not in (None, "another mode")
 
 
-def movie_session(screen):
-    """The closing read-only session: what the camera did in Movie. Returns the restart check's state, or None if there is no result."""
+def movie_session(steps):
+    """The closing read-only session: what the camera did in Movie, and whether the steps are still in place. Returns the restart check's state, "mixed" if
+    only the encoder side still holds its steps, or None if there is no result."""
     say()
     say("=" * 78)
-    say("One more session, and it only READS: it says whether the camera restarted, and records its state for the report.")
+    say("One more session, and it only READS: it says whether the steps are still in place or the camera restarted, and records its state.")
     say(">>> 1. Unplug the USB cable. Leave it out during steps 2 and 3.")
     say(">>> 2. Set %s." % MOVIE)
     say("       Watch the rear screen for 15 seconds and remember what you see: a normal picture, or anything odd (lines, colours, black parts, a")
     say("       dark screen for a few seconds and then a normal picture = a restart)?")
-    if screen:
+    if "C19" in steps:
         say("       Press C3 a few times: the picture should get narrower bands (2:1, 2.25:1, 2.4:1) and come back to 3:2.")
     say(">>> 3. Record one clip of 3 to 5 seconds.")
     say(">>> 4. Plug the USB cable in again, still in Movie. Do NOT switch the camera off and leave the battery in.")
     for tries_left in (1, 0):
-        say("Waiting for the unplug and the replug (Ctrl+C to stop; the patch stays applied either way) ...")
+        say(AWAY)
+        say(what_it_says.WAITING)
         if not wait_for_replug():
-            say("The camera did not come back as a USB drive. The steps are applied all the same.")
+            say(what_it_says.NOT_BACK)
             return None
         cmd = [sys.executable, "-I", "-B", str(RUNNER), "dump", "--go", "--firmware-shown", FIRMWARE]
         clear = last_result_sha()
@@ -273,7 +291,7 @@ def movie_session(screen):
         which, f = step_outcome()
         say()
         if rc or which != "dump" or not f:
-            say("The read-only session did not finish. The steps are applied all the same.")
+            say(what_it_says.NOT_FINISHED)
             return None
         state = (f.get("restart") or {}).get("state", "not known")
         if state != "in place" or saw_4k_movie(f):
@@ -285,20 +303,27 @@ def movie_session(screen):
         else:
             say("Please run dump_info after you have been in Movie, before the camera is switched off.")
     lines = restart_log.describe(f["restart"], "A1") if f.get("restart") else []
+    still, answer = what_it_says.closing(f, steps, a1_run.SAYS)
+    mixed = still is False and what_it_says.verdict(f, a1_run.SAYS) == "encoder only"
     if state != "in place":
         say("!" * 78)
-        if state != "restarted":
+        if mixed or still is None:                   # the encoder side is still changed, or not every place could be read
+            for ln in answer:
+                say(ln)
+        elif state != "restarted":
             say("THE STEPS ARE NOT IN THE CAMERA'S MEMORY ANY MORE:")
         for ln in lines:
             say(ln)
+        if mixed:
+            say("  (that is the camera core; the encoder side still holds its steps)")
         if state == "restarted":
             say("What you saw after the restart was the stock picture. This is a result, not a fault of the run: please send the newest folders in")
             say("camera_private and say what the screen did right after you set Movie (odd or dark for a few seconds, then a normal picture?).")
         else:
             say("Please send the newest folders in camera_private, and say whether the camera was switched off or its battery was out.")
         say("!" * 78)
-        say(">>> Unplug USB now. Nothing needs putting back.")
-        return state
+        say(">>> Unplug USB now, and take the battery out for 10 seconds." if mixed or still is None else ">>> Unplug USB now. Nothing needs putting back.")
+        return "mixed" if mixed else state
     say("NO RESTART: the steps are still in the camera's memory.")
     for ln in lines[1:]:
         say(ln)
@@ -349,7 +374,7 @@ def plan(a):
 
 # ------------------------------------------------------------ one USB session (one_session.py, 2026-11-29)
 
-NOT_READY_TEXT = b"a1read a1read_v2 check for ILCE-1 4.00; read-only\n== summary\nVERDICT NOT READY (simulated)\n== done\n"
+NOT_READY_TEXT = b"a1read a1read_v3 check for ILCE-1 4.00; read-only\n== summary\nVERDICT NOT READY (simulated)\n== done\n"
 
 
 def check_ready(facts):
@@ -423,6 +448,8 @@ def one_session_apply(what, plan, shown, applying):
     n = rec.get("stopped_at")
     say()
     say("STOPPED %s: %s." % ("at step %d (%s)" % (n, plan[n - 1]) if n else "before the first step", res.get("one_session_stop") or "see the lines above"))
+    if n and plan[n - 1] != "check":
+        say(what_it_says.IF_IT_RESTARTED)
     checked = plan[0] == "check" and rec.get("done", 0) >= 1
     written = rec.get("done", 0) - (1 if checked else 0)          # write steps that passed
     if plan[0] == "check" and not checked:
@@ -492,7 +519,7 @@ def main():
     for n, k in enumerate(steps, 1):
         say("  %d. %s  %s  (library %s...)" % (n, k, a1_run.WRITE_STEPS[k][2], a1_run.WRITE_STEPS[k][1][:16]))
     if movie:
-        say("  then the closing check in Movie, read-only: did the camera restart, and what does it hold? Nothing is written in it.")
+        say("  then the closing check in Movie, read-only: are the steps still in place, or did the camera restart? Nothing is written in it.")
     elif a.movie_check:
         say("  (--movie-check goes with apply, screen or a test: there is no closing check after %s)" % a.what)
     if a.dry_run or a.selftest:
@@ -521,10 +548,11 @@ def main():
     say("This WRITES into the running camera's memory (not its firmware, not its settings).")
     if applying:
         if a.what != "screen":
-            say("THIS SENSOR STEP HAS NOT RUN ON AN A1 YET: it was checked against the A1's own firmware code and tables in emulation only.")
+            say("THIS SENSOR STEP HAS NOT RUN ON AN A1 YET. On an A1 II the one before it recorded, but blue and banded: its window started 4 rows off")
+            say("  the sensor's step. This one starts on the step. It was checked against the A1's own firmware code and tables in emulation only.")
             say("  Possible outcomes are listed in README.md. A restart is harmless: the patch is memory only, the camera comes back stock.")
         if a.what == "apply":
-            say("  Run test7_window first if you have not: if the picture does not move there, this apply will only restart the camera.")
+            say("  Run test7_window first if you have not. If its clip is blue or banded, do not go on to this apply: send us that clip.")
         if a.what == "test5":
             say("  This one is for the case that test7 moved the picture but open_gate_apply restarted the camera.")
         if a.real_rows:
@@ -566,17 +594,23 @@ def main():
             say()
             say("STOPPED at step %d (%s): %s" % (n, k, "the session did not finish" if rc or which != k or not f else "outcome " + f["outcome"]))
             say("Steps before it are %s. To be sure of the camera's state: cold boot it (battery out for 10 seconds)." % ("applied" if applying else "put back"))
+            say(what_it_says.IF_IT_RESTARTED)
             say("Please send the newest folders in camera_private.")
             raise SystemExit(1)
     say()
     say("Done: %s (%s)." % (count(len(steps)), a.what))
+    if applying:
+        for line in what_it_says.done_means(steps, a1_run.SAYS, a.what == "screen"):
+            say(line)
     if a.what == "test7":
         say("test7: only the sensor's picture window is switched on, with as many rows as stock, taken from the top of the sensor.")
         say("  Compare the clip you are about to record with your stock clip of the same scene (tripod, same focus):")
-        say("  MOVED: about 9% of the picture height MORE of the scene at the TOP and less at the bottom -> the sensor obeys its window registers.")
-        say("         Next: test7_putback (or battery out for 10 seconds), then open_gate_apply.")
+        say("  MOVED, NORMAL COLOURS: about 9% of the picture height MORE of the scene at the TOP and less at the bottom, as clean as the stock clip")
+        say("         -> the window is right. Next: test7_putback (or battery out for 10 seconds), then open_gate_apply.")
+        say("  BLUE, or FINE BANDS across the picture (as an A1 II showed with kit 5.0) -> the start row is still wrong. Please send one frame of the")
+        say("         clip; do not run the apply.")
         say("  SAME: exactly the stock framing -> the window registers do nothing in this mode. Please report it; do not run the apply.")
-        say("  Also report any restart, or a coloured or black band.")
+        say("  Also report any restart, or a coloured or black band at an edge.")
     if a.what == "test5":
         say("test5: the full-height sensor step, with the stock-size picture taken from the BOTTOM of the frame (everything else stock).")
         say("  Compare the clip you are about to record with your stock clip of the same scene (tripod, same focus), at the BOTTOM edge:")
@@ -603,9 +637,10 @@ def main():
     if applying:
         if not movie:
             say(">>> BEFORE you unplug: set %s. Then unplug USB." % MOVIE)
-            say("  Watch the screen: a restart is quick (about 3 seconds: an odd or black picture, then the normal one) and returns the camera to")
-            say("  stock. To find out afterwards whether one happened: run dump_info before you switch the camera off.")
-        elif movie_session("C19" in steps) not in ("in place", None):
+            say("  Watch the screen: a restart is quick (about 3 seconds: an odd or black picture, then the normal one) and returns the camera to stock.")
+            for line in what_it_says.TO_FIND_OUT:
+                say(line)
+        elif movie_session(steps) not in ("in place", None):
             return
         say()
         if a.what in TESTS:
@@ -616,8 +651,8 @@ def main():
             say("  the sensor set-up and the picture records but its encoder is not set up: do not record it. Do not use 8K, 60p, 120p, S&Q,")
             say("  the Super 35 / APS-C crop or Proxy Recording.")
             say("To return to stock: battery out for 10 seconds.")
-        say("If the camera stops or restarts later: do NOT pull the battery or switch it off. Replug USB and run dump_info (it reads the logs")
-        say("  that say why), then send camera_private.")
+        for line in what_it_says.if_it_restarts("Replug USB"):
+            say(line)
 
 
 if __name__ == "__main__":

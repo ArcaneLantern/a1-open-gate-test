@@ -133,7 +133,7 @@ def ulog_blob(header_ok=True):
     return bytes(blob)
 
 
-def model(build="a1_400", applied=False, screen=True, reserve=True, exists=False, enc="ogfile2560_hs_s_a1_v2", system="ntsc", sensor="ogsq_a1_v2",
+def model(build="a1_400", applied=False, screen=True, reserve=True, exists=False, enc="ogfile2560_hs_s_a1_v2", system="ntsc", sensor="ogsq_a1_v3",
           logs=True, log_header_ok=True, words=None):
     cp = bytearray(ex(build, "nflasha8/cpapp-b.bin"))
     av = bytearray(ex(build, "nflasha3/av-cam.bin"))
@@ -257,8 +257,8 @@ def main():
                                ("applied", {"applied": True}, ("VERDICT READY", "TARGET")),
                                ("no-screen", {"applied": True, "screen": False}, ("VERDICT READY", "TARGET")),
                                ("no-meta", {"applied": True, "enc": "ogfile2560_hs_s_a1_v1"}, ("VERDICT READY", "TARGET")),
-                               ("real-rows", {"applied": True, "sensor": "ogh2880_a1_v2"}, ("TARGET",)),
-                               ("test7", {"words": "fhband_a1_v2"}, ("VERDICT NOT READY",)),
+                               ("real-rows", {"applied": True, "sensor": "ogh2880_a1_v3"}, ("TARGET",)),
+                               ("test7", {"words": "fhband_a1_v3"}, ("VERDICT NOT READY",)),
                                ("older-kit", {"applied": True, "sensor": "ogsq_a1_v1"}, ("VERDICT NOT READY",)),
                                ("a1m2", {"build": "a1m2_400"}, ("VERDICT NOT READY", "DIFFERS from the 4.00 update")),
                                ("fx30", {"build": "fx30_601"}, ("VERDICT NOT READY", "DIFFERS from the 4.00 update")),

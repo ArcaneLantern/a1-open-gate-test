@@ -11,7 +11,7 @@ helper_fx30/emu_fx30_write.py with this camera's models and steps, plus the FX3 
 A7S III kit's C3-routine cases (helper_s3/emu_s3_write.py):
   - coprocessor transfers must be whole 64-byte lines to or from the allocated buffer; a transfer TOWARDS the coprocessor may change only
     bytes of a listed site, and only to that site's stock or new bytes (of the variant in use);
-  - L5/L6 (ogsq_a1_v2), R5/R6 (ogh2880_a1_v2) and T5/T6 (ogbb_a1_v2, test5): the sensor object 0x13399e0 -> control -> +0x684 -> parameter
+  - L5/L6 (ogsq_a1_v3), R5/R6 (ogh2880_a1_v3) and T5/T6 (ogbb_a1_v3, test5): the sensor object 0x13399e0 -> control -> +0x684 -> parameter
     object {vtable, 44, ids, 0, records} -> the 0x15c-byte stored records; the four modes the designs change (0x820, 0x2820, 0x8c0, 0x28c0) hold the A1's
     emulated stock records of one timing system (build/emu_drvparam.py a1_400 with the 60 Hz or the 50 Hz table), the others a filler.
     readcheck.c's MULTI_REC path must pick the variant every record holds and refuse a camera whose records agree on none;
@@ -161,8 +161,8 @@ def main():
                 return False
         return True
 
-    # ---- L5 / L6 (ogsq_a1_v2), R5 / R6 (ogh2880_a1_v2), T5 / T6 (ogbb_a1_v2, test5): 18 sites and the four stored records, NTSC or PAL
-    des = {"L": design("ogsq_a1_v2"), "R": design("ogh2880_a1_v2"), "T": design("ogbb_a1_v2")}
+    # ---- L5 / L6 (ogsq_a1_v3), R5 / R6 (ogh2880_a1_v3), T5 / T6 (ogbb_a1_v3, test5): 18 sites and the four stored records, NTSC or PAL
+    des = {"L": design("ogsq_a1_v3"), "R": design("ogh2880_a1_v3"), "T": design("ogbb_a1_v3")}
 
     def recs_of(d):
         return {s: {int(m, 16): (RECS + v["index"] * REC, bytes.fromhex(v[s]["stock"]), bytes.fromhex(v[s]["design"])) for m, v in d["stored_records"].items()}
@@ -202,7 +202,7 @@ def main():
     def state(mem, kind, system):
         vals = [(mem.read(a, 1)[0], pr) for a, pr in allowed_for(kind, system).items()]
         return "stock" if all(v == pr[0] for v, pr in vals) else "new" if all(v == pr[1] for v, pr in vals) else "mixed"
-    for kind, (sa, sb), title in (("L", ("L5", "L6"), "ogsq_a1_v2"), ("R", ("R5", "R6"), "ogh2880_a1_v2"), ("T", ("T5", "T6"), "ogbb_a1_v2")):
+    for kind, (sa, sb), title in (("L", ("L5", "L6"), "ogsq_a1_v3"), ("R", ("R5", "R6"), "ogh2880_a1_v3"), ("T", ("T5", "T6"), "ogbb_a1_v3")):
         La, Lb = lib(sa), lib(sb)
         nsites = len(des[kind]["patches"])
         for system in ("ntsc", "pal"):
@@ -316,7 +316,7 @@ def main():
         ok(not r.bad and r.n_writes == 0 and changed_only(mem, before, {}), f"{label} on an A1, its chain led to the A1's records: nothing is written")
 
     # test7's step against the sensor steps' states: neither writes over the other
-    dp = design("fhband_a1_v2")
+    dp = design("fhband_a1_v3")
     p_new = [(int(s["ram_address"], 16), bytes.fromhex(s["new"])) for s in dp["sites"]]
     for a_kind in des:
         mem = camera()
@@ -342,7 +342,7 @@ def main():
             m.write(t_ + 8 * k, struct.pack("<2HI", w, h, mid))
         return m
     for name, s_apply, s_back in (("outsz2560_a1_v1", "L16", "L17"), ("lcdratio32_a1_v1", "S16", "S17"), ("lcdfill_a1_v1", "W16", "W17"),
-                                  ("fhband_a1_v2", "P16", "P17")):
+                                  ("fhband_a1_v3", "P16", "P17")):
         dw = design(name)
         w_allowed = {}
         for s in dw["sites"]:

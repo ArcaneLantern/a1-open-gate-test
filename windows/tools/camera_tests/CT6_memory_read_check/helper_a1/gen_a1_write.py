@@ -3,18 +3,18 @@
 # Part of the A1 open gate test kit, https://github.com/ArcaneLantern/a1-open-gate-test; terms and credits in NOTICE.
 # For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
 # never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
-"""Write the headers the A7 IV helper (helper/readcheck.c) needs to carry the A1 4.00 designs (A1 port, 2026-11-26; kit 0.8: the v2 designs).
+"""Write the headers the A7 IV helper (helper/readcheck.c) needs to carry the A1 4.00 designs (A1 port, 2026-11-26; kit 0.10: the v3 designs, whose window starts on the sensor's 8-row step).
 
   C:\\Python313\\python.exe -B gen_a1_write.py
 
 Made from helper_fx30/gen_fx30_write.py (the sensor design writes several stored drive-parameter records in two timing variants: readcheck.c's
 MULTI_REC switch), helper_fx3/gen_fx3_write.py (the XAVC S-I step, levels 19/20 again) and helper_s3/gen_s3_write.py (the C3 routine in
 appFw.so, levels 19/20 with MP_LIB "appFw.so"). The A1's designs (modding/A1_PORT.md and its part notes):
-  expected_sites_ogsq_a1_v2.h              levels 5/6 (L5/L6): 18 table/record/matrix sites and the four stored records (0x820, 0x2820, 0x8c0, 0x28c0)
-  expected_sites_ogh2880_a1_v2.h           levels 5/6 (R5/R6): the real-rows alternative, the same sites with other record bytes
-  expected_sites_ogbb_a1_v2.h              levels 5/6 (T5/T6, test5): the full design's sensor side with the stock-size 2,446-row stage taken from
+  expected_sites_ogsq_a1_v3.h              levels 5/6 (L5/L6): 18 table/record/matrix sites and the four stored records (0x820, 0x2820, 0x8c0, 0x28c0)
+  expected_sites_ogh2880_a1_v3.h           levels 5/6 (R5/R6): the real-rows alternative, the same sites with other record bytes
+  expected_sites_ogbb_a1_v3.h              levels 5/6 (T5/T6, test5): the full design's sensor side with the stock-size 2,446-row stage taken from
                                              active row 444 (the bottom band): the same 18 sites and four stored records as L5, other record bytes
-  expected_words_fhband_a1_v2.h            levels 16/17 (P16/P17, test7): only the PICTURE window's five register-matrix cells of the 4K modes' column,
+  expected_words_fhband_a1_v3.h            levels 16/17 (P16/P17, test7): only the PICTURE window's five register-matrix cells of the 4K modes' column,
                                              the stock row count taken from the top of the sensor (build/build_a1_window.py)
   expected_words_outsz2560_a1_v1.h         levels 16/17 (L16/L17): the output-size word and its guards
   expected_words_lcdfill_a1_v1.h           levels 16/17 (W16/W17, only for a 3:2 panel): the rear screen filled (fit word) and the three frame rectangles
@@ -125,7 +125,7 @@ def sites_header(name):
 def regions(name):
     if name == "outsz2560_a1_v1":
         return (SIZE_TABLE,), ()
-    r = design(name)["word_regions"]                   # lcdratio32_a1_v1 / lcdfill_a1_v1 (build/build_lcd_a1.py), fhband_a1_v2 (build/build_a1_window.py): sites only in FIT and FRAMES
+    r = design(name)["word_regions"]                   # lcdratio32_a1_v1 / lcdfill_a1_v1 (build/build_lcd_a1.py), fhband_a1_v3 (build/build_a1_window.py): sites only in FIT and FRAMES
     to = lambda p: (int(p[0], 16), int(p[1], 16))
     return (to(r["FIT"]),) + tuple(to(p) for p in r["FRAMES"]), tuple(to(p) for p in r["guard_only"])
 
@@ -277,9 +277,9 @@ def mp_appfw_header(name="lcdcycle_a1_v1"):
 
 
 if __name__ == "__main__":
-    for n in ("ogsq_a1_v2", "ogh2880_a1_v2", "ogbb_a1_v2"):
+    for n in ("ogsq_a1_v3", "ogh2880_a1_v3", "ogbb_a1_v3"):
         print("sites header %s:" % n, sites_header(n))
-    for n in ("outsz2560_a1_v1", "lcdratio32_a1_v1", "lcdfill_a1_v1", "fhband_a1_v2"):
+    for n in ("outsz2560_a1_v1", "lcdratio32_a1_v1", "lcdfill_a1_v1", "fhband_a1_v3"):
         print("words header %s:" % n, words_header(n))
     for n in ("ogfile2560_hs_s_a1_v2", "ogfile2560_hs_s_a1_v1", "ogfilesi2560_a1_v1"):
         print("mp header", n, mp_header(n))

@@ -20,7 +20,9 @@ dump_info has run, do not switch the camera off and leave the battery in.
 THE CAMERA'S OWN STOP. One record is known by its addresses ("FW: S-Ele Refresh ng force exception"): the task CAM_VD_SEQUENCE counts the frames
 that did not finish and at 11 writes to address 0, on purpose. The runner gives the addresses, read from this body's own firmware file (camera()).
 Two more numbers are known only when the stack shows that the stop came from the function that runs at every frame: the time stamp of that
-frame (2 MHz from the camera core's start, 32 bits: it wraps after 35.8 minutes) and the frames counted since.
+frame (2 MHz from the camera core's start, 32 bits: it wraps after 35.8 minutes) and the frames counted since. A time is given only when the two
+make a possible frame rate as they stand (20 to 130 a second) and would not make one if the clock had gone round once. Without that second
+condition, 44 minutes at 24 frames a second read as 8 minutes at 130.
 
 Nothing here talks to a camera.
 """
@@ -68,7 +70,7 @@ def crash_records(text, cam):
         rec["own_stop"] = cam.own_stop is not None and (rec["pc"], rec["lr"]) == tuple(cam.own_stop)
         if rec["own_stop"] and stack.get(reg.get("sp", 0) + 0x14) == cam.own_stop_from:
             frames, stamp = reg.get(cam.frames), reg.get(cam.stamp) if isinstance(cam.stamp, str) else stack.get(reg.get("sp", 0) + cam.stamp)
-            if frames is not None and stamp and 20 <= frames / (stamp / 2e6) <= 130:      # outside that the time stamp has wrapped: no time is given
+            if frames is not None and stamp and 20 <= frames / (stamp / 2e6) <= 130 and frames / ((stamp + 2 ** 32) / 2e6) < 20:      # else it has, or can have, wrapped: no time
                 rec["seconds"], rec["frame_rate"] = round(stamp / 2e6, 1), round(frames / (stamp / 2e6), 1)
         out.append(rec)
     return out
@@ -387,6 +389,9 @@ def selftest(cam, filler):
     r = kept_log(log(start, crash(2000000, 90000), again, crash(200000000, 5994, back=fill[3]), again, crash(200000000, 5994, pc=0x00123456, task="OTHER_TASK"), again), cam)["crash_records"]
     check([x["own_stop"] for x in r] == [own, own, False] and r[2]["task"] == "OTHER_TASK" and not any("seconds" in x for x in r),
           "kept log: no time for a wrapped time stamp, nor when the stop came another way; another crash is not taken for the camera's own stop")
+    r = kept_log(log(start, crash(1000000000, 60000), again, crash(1000000000, 47000), again), cam)["crash_records"]
+    check([x.get("seconds") for x in r] == ([None, 500.0] if own else [None] * 2),
+          "kept log: no time when it could be a wrapped time stamp (60000 frames: 500 s at 120, or 2647 s at 22.7 a second)")
 
     def facts(states, enc=(6, 101), all_lm=6, all_av=101, neither=0, size="OTHER (not counted: filled at run time)", shown="00000000", **dec):
         lm, av = enc                                                                    # how many places of each encoder file hold the camera's own value

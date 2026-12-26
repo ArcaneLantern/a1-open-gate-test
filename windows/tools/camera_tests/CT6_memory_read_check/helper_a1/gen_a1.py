@@ -8,12 +8,12 @@
   C:\\Python313\\python.exe -B gen_a1.py
 
 helper_fx30/gen_fx30.py with this build's files, designs and addresses (modding/A1_PORT.md, evidence/a1/helper_constants.json). Everything
-the helper compares against is taken here from the extracted 4.00 update and from modding/designs/{ogsq_a1_v3, outsz2560_a1_v1,
+the helper compares against is taken here from the extracted 4.00 update and from modding/designs/{ogsq_a1_v4, outsz2560_a1_v1,
 ogfile2560_hs_s_a1_v2, lcdfill_a1_v1}.json. The helper holds no other constant about the camera except the addresses listed at the top of
 this file.
-  - The sensor design's 18 table/record/matrix sites are hard sites (stock or target, counted). The real-rows alternative (ogh2880_a1_v3)
+  - The sensor design's 18 table/record/matrix sites are hard sites (stock or target, counted). The real-rows alternative (ogh2880_a1_v4)
     has the same table and matrix bytes and other record bytes: its records read OTHER here (R5's own result says what it wrote).
-    Test 7 (fhband_a1_v3) writes five of the eight matrix cells, one of them with another value: while it is applied that cell reads OTHER and
+    Test 7 (fhband_a1_v4) writes four of the eight matrix cells, two of them with another value: while it is applied those read OTHER and
     the verdict is NOT READY, as it should be (put test 7 back, or battery out, before the full apply).
   - The four stored drive-parameter records are soft sites: the camera computes them at start-up (NTSC or PAL table) and keeps run-time
     bytes in them, so they need not equal the emulated ones; the check prints their bytes and the PC reads the design offsets.
@@ -34,7 +34,7 @@ DES = ROOT / "modding/designs"
 sys.path.insert(0, str(ROOT / "build"))
 
 BASE = 0x108000
-LABEL = "a1read_v3"                                   # v1: the A1 II's a1m2read_v3 on the A1's addresses (the two logs in the dump build); v2 (kit 0.8): the picture window's five matrix cells; v3 (kit 0.10): the v3 designs
+LABEL = "a1read_v4"                                   # v1: the A1 II's a1m2read_v3 on the A1's addresses (the two logs in the dump build); v2 (kit 0.8): the picture window's five matrix cells; v3 (kit 0.10): the v3 designs; v4 (kit 0.11): the v4 designs
 CP_LO, CP_HI = 0xC0000, 0x2200000                     # coprocessor addresses a read may have: its logs, image and RAM tables (stored records end 0x20dea6c)
 AVCAM_PHYS, AVCAM_RESERVE = 0x401000000, "@0x401000000"   # kemco: memrsv=0x01000000@0x401000000:ex, as the A7 IV
 ID_FILES = {"/libmpr.so": "nflasha15/lib/libmpr.so", "/libsencore.so": "nflasha15/lib/libsencore.so", "/libJiritsu.so": "nflasha15/lib/libJiritsu.so"}
@@ -46,7 +46,7 @@ ID_PAGES = (0x128000, 0x256000, 0x348000, 0x897000)
 MATRIX, MATRIX_ROWS, MROW, COLMAP, IDS, NMODES = 0xFC60D0, 100, 32, 0xFC6D70, 0xCA6B8C, 44
 RECS, REC = 0x20DAE9C, 0x15C
 SIZE_TABLE = 0x14B7714
-DESIGNS = ("ogsq_a1_v3", "outsz2560_a1_v1", "ogfile2560_hs_s_a1_v2", "lcdratio32_a1_v1", "ogh2880_a1_v3", "lcdfill_a1_v1")
+DESIGNS = ("ogsq_a1_v4", "outsz2560_a1_v1", "ogfile2560_hs_s_a1_v2", "lcdratio32_a1_v1", "ogh2880_a1_v4", "lcdfill_a1_v1")
 UNIT, DESC, DSIZE, CLIP, NDESC = 0x38FB98, 0x38FC38, 0x90, 0x38DDEC, 689    # build_ogfile (a1_400; A1_PORT_ENCODER.md)
 PANEL_REAR, PANEL_EVF = 0x1585F60, 0x1586090          # rear panel type byte and the viewfinder's (2 = 4:3 expected on both; A1_PORT_SCREEN.md)
 # The pages the dump reads beyond the display pages (taken from the screen designs' sites and guards below, one page each):
@@ -64,7 +64,7 @@ DUMP_FIXED = (("shadow", 0x10AF000, 1), ("matrix", 0xFC6000, 1), ("sizetable", 0
 OPEN_GATE_COLUMN = 2
 WINDOW_CELLS = (("picture_on", 13), ("picture_start_lo", 3), ("picture_start_hi", 4), ("picture_rows4_lo", 5), ("picture_rows4_hi", 6),
                 ("autofocus_start", 8), ("autofocus_half_height", 9), ("autofocus_reg_0x5d", 18))
-TEST7 = "fhband_a1_v3"
+TEST7 = "fhband_a1_v4"
 
 
 def c_bytes(b):

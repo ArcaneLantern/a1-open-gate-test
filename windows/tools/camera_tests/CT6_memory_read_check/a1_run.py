@@ -30,6 +30,9 @@ that ended in DONE, or the state is a mixed one. A dump also reads the crash rec
 
 Kit 0.10 (2026-12-25): the picture window starts on row 79 instead of 83 (THE START ROW, below), and a dump compares the sensor's registers with the
 register matrix in the camera's memory instead of the firmware file's (decode_pages; found by jacky5ting-ops, issue 4 of the A1 II kit's repository).
+
+Kit 0.11 (2026-12-26): the picture records of the full open gate are put right in two places, and test 7 moves the picture by 120 rows instead of 224
+(THE AUTOFOCUS ROWS, below).
 """
 import argparse
 import json
@@ -52,41 +55,50 @@ import what_it_says  # noqa: E402
 
 FIRMWARE, MODEL, BUILD = "4.00", "ILCE-1", "a1_400"
 S3 = HERE / "helper_a1"                      # this kit's folder (the name S3 is kept from s3_run.py)
-PINS = {"check": ("libJit_a1_check.so", "6135e57d96629a2136dca912b331a43f31a4bf7295650c823a0e90bb28d645c3"),      # a1read_v3 (2026-12-25: the v3 designs)
-        "dump": ("libJit_a1_dump.so", "c5026f4e1582f2fc3a88d9329db8cd4d57a1f564fb96475ed6fa96443bc853d1")}       # + the two logs
+PINS = {"check": ("libJit_a1_check.so", "6fbacd545b6934f9d8609020287de49c152b6c0efba919aabe69ad04e4f944c2"),      # a1read_v4 (2026-12-26: the v4 designs)
+        "dump": ("libJit_a1_dump.so", "9f9b080f461631bd01221d2b08ba853502a1542eb6d72db566db9376d69a4880")}       # + the two logs
 LEVELS = {"check": 101, "dump": 102}              # numbers outside the A7 IV runner's own levels: none of its level-specific code runs
 # THE WRITE STEPS. Each is one library built from the A7 IV helper's write code with this camera's tables (helper_a1/build_a1_write.sh).
 # They change the running camera's memory until a cold boot. They are run through a1_apply.py, never by a launcher of the read-only kit.
 # Kit 0.8 (2026-12-24), THE PICTURE WINDOW: the three register-matrix cells the kits before it changed set only the sensor's AUTOFOCUS rows.
 # The picture has its own window registers (0x0039 on/off, 0x001f/0x0020 first row, 0x0021/0x0022 rows / 4), and the 4K modes leave them
 # off: the sensor kept sending its fixed 16:9 band while the tables waited for the full height, so the camera restarted. L5, R5 and T5 now
-# switch the picture window on at full height; P16 is the small test of the same registers and comes first.
+# switch the picture window on at full height; P16 is the small test of the same registers.
 # Kit 0.10 (2026-12-25), THE START ROW: a window of this read-out setting starts on a step of 8 sensor rows. Every start in Sony's own movie modes of
 # this setting is 7 more than a multiple of 8, and the focus magnifier's code rounds its position down to 8 rows. The v2 designs of kit 0.8 started
 # on row 83, four rows off that step: an A1 II, whose sensor tables are the same, recorded with that row, for whole clips and without a restart, but with a strong
 # blue cast and fine bands that repeat every 8 sensor rows (issue 4 of the A1 II kit's repository: jacky5ting-ops's runs, Maximapple's reading of the start row).
-# The v3 designs start on row 79, with the row margins of Sony's own cropped 2x2 mode 0x7e0. They have not run on a camera.
+# Since then the window starts on row 79, with the row margins of Sony's own cropped 2x2 mode 0x7e0. Test 7 ran with it, on an A1 II: no blue cast and none
+# of those bands (jacky5ting-ops, 26 December 2026).
+# Kit 0.11 (2026-12-26), THE AUTOFOCUS ROWS: that clip had other bands, every 30 rows of the 4K picture: by the firmware, test 7's own. The autofocus pixels sit
+# in fixed rows of the sensor, the same ones in every 60 (30 in the 2x2 read-out). The camera corrects those rows by a map, and each picture record says
+# at which row of the sensor its picture starts. Test 7 moved the picture by 224 rows and left the records alone, so the map no longer fitted. The full
+# open gate writes the records itself, and there the two belong together; test 7 now moves the picture by 120 rows, four times the map's 30.
+# The v4 designs of the full open gate (ogsq, ogh2880) differ from the v3 ones in the picture records only. 16 places of each pair of records held
+# the stock margin of 8 rows above the picture; the new frame has 4. And in the pair for RAW output over HDMI, 98 places that the camera leaves
+# empty held a row count (8 places in test 5's design, ogbb); they stay empty now. The v4 designs have not run on a camera.
 WRITE_STEPS = {
-    # P16/P17 (test7): fhband_a1_v3, five register-matrix words and nothing else. As many rows as stock, taken from the top of the sensor: no
-    # stage can run out of rows, and the framing moves by about 9% of the picture height if the sensor obeys the window registers.
-    "P16": ("libJit_a1_P16.so", "72a5b48e5ebb787570f20b1cd27c8c8f48010945f2ef64294501181f457d9713",
-            "apply the window test fhband_a1_v3 (the 4K modes' picture window switched on at the top of the sensor, as many rows as stock: 5 register-matrix cells; test7)"),
-    "P17": ("libJit_a1_P17.so", "d77af032a4ecf2ec275f5e0e619469d3dc47d5a34eff3a9b199fb48c62dca3f3", "put back the window test fhband_a1_v3"),
-    "L5": ("libJit_a1_L5.so", "2d349f5628bf3052e1914ac1b1a59d7da3465e2a51e7d9a13d613fbf77aeb600",
-           "apply the sensor-side design ogsq_a1_v3 (the 4K mode's 2x2-binned picture window made full height, 4320x2880, in modes 0x820/0x2820/0x8c0/0x28c0: "
+    # P16/P17 (test7): fhband_a1_v4, four register-matrix words and nothing else (the first row's high byte is the same as in stock). As many rows
+    # as stock, 120 rows of the picture further up: no stage can run out of rows, and the framing moves by about 5% of the picture height.
+    # A diagnostic for the case that the full apply's picture has bands or a colour cast.
+    "P16": ("libJit_a1_P16.so", "8916dea097b8d1434e7292ac5b4a157600e8ce52f7df0373918fc05c830a8669",
+            "apply the window test fhband_a1_v4 (the 4K modes' picture window switched on, 120 rows of the picture further up, as many rows as stock: 4 register-matrix cells; test7)"),
+    "P17": ("libJit_a1_P17.so", "ef6f7a64fd09f586f9e6bc59a835cebc57744c7bdec11b10b84cd99297c99f5f", "put back the window test fhband_a1_v4"),
+    "L5": ("libJit_a1_L5.so", "ef0f3ce3bb57758d0f71e6ac390abbc186e6c01a2e2ecfe9e41a3c3cd32f6ad0",
+           "apply the sensor-side design ogsq_a1_v4 (the 4K mode's 2x2-binned picture window made full height, 4320x2880, in modes 0x820/0x2820/0x8c0/0x28c0: "
            "8 register-matrix cells, 6 table spans, 4 picture records squeezed into the stock 4320x2430 front end, the 4 stored records with 27/32)"),
-    "L6": ("libJit_a1_L6.so", "3c7d6f6bfadbcecd402cee49ce979c1a3a5e232bf1a2ab2fd3e2c350697299e1", "put back the sensor-side design ogsq_a1_v3"),
-    # R5/R6: the real-rows alternative (ogh2880_a1_v3): the same window, the first scaler keeps all 2,880 rows (4320x2880 front end) and the second
+    "L6": ("libJit_a1_L6.so", "e48b9d7bb6c87e6cee87e73c8fc5df8409a3ba7fb634d90efe7e78edf1030f90", "put back the sensor-side design ogsq_a1_v4"),
+    # R5/R6: the real-rows alternative (ogh2880_a1_v4): the same window, the first scaler keeps all 2,880 rows (4320x2880 front end) and the second
     # scaler makes 3840x2560 at 1.125 on both axes. Apply with --real-rows instead of L5; R6 puts it back (L6 refuses R5's records, and the reverse).
-    "R5": ("libJit_a1_R5.so", "85e5fa18a3fd4d8734d18f3897eefc8ab68e92435d50681047d135ab3d37c9a6",
-           "apply the sensor-side design ogh2880_a1_v3 (the same full-height window; the first scaler keeps every row: 4320x2880 front end)"),
-    "R6": ("libJit_a1_R6.so", "f00f092955b1512f6929e0689a5e7ed3fe775e0642af42626922d78ca397185b", "put back the sensor-side design ogh2880_a1_v3"),
-    # T5/T6 (test5): ogbb_a1_v3 = the full design's sensor side with the stock-size 2,446-row stage taken 444 rows further down, so that its last row
+    "R5": ("libJit_a1_R5.so", "9457edfc4dbeb64ce52164aa6ab4da6ef03d4cb2a7036e33bdd7507d0e322761",
+           "apply the sensor-side design ogh2880_a1_v4 (the same full-height window; the first scaler keeps every row: 4320x2880 front end)"),
+    "R6": ("libJit_a1_R6.so", "2051fba7dd68a1a9387662f39a5d9b3ca4bbf5f76b5a532d2d5d5cbf4a63b923", "put back the sensor-side design ogh2880_a1_v4"),
+    # T5/T6 (test5): ogbb_a1_v4 = the full design's sensor side with the stock-size 2,446-row stage taken 444 rows further down, so that its last row
     # is the last one the sensor sends (first scaler 1:1): a normal 16:9 picture framed about 9% lower if the full height arrives, a band at the
-    # bottom and a restart if it does not. A diagnostic for the case that test7 works and the full apply does not.
-    "T5": ("libJit_a1_T5.so", "4278cf4e8c58dc5283af39bdc24e003b82e83abdd2b97032f0154220862578b0",
-           "apply the diagnostic sensor step ogbb_a1_v3 (full-height sensor window, the stock-size picture taken from the bottom of the frame: test5)"),
-    "T6": ("libJit_a1_T6.so", "4ae87099fd1f0300d3ff60e86d109f12e4a1d479a0d35ca306d6b2350030e31a", "put back the diagnostic sensor step ogbb_a1_v3"),
+    # bottom and a restart if it does not. A diagnostic for the case that the full apply restarts the camera.
+    "T5": ("libJit_a1_T5.so", "d530d5e7e3d6279214667fd063612f48477abe024ba849d711531faf1b054053",
+           "apply the diagnostic sensor step ogbb_a1_v4 (full-height sensor window, the stock-size picture taken from the bottom of the frame: test5)"),
+    "T6": ("libJit_a1_T6.so", "2e735e88edb69d6585416485ad0d0b463c7c934c62b9ab3937a1c1d79ee5b5d3", "put back the diagnostic sensor step ogbb_a1_v4"),
     "L16": ("libJit_a1_L16.so", "ece6a629f0ad7e8ad4523ed1f2b34f25a6f25f2a9dce394d1a5f7264d83c0951", "apply the output size outsz2560_a1_v1 (one word)"),
     "L17": ("libJit_a1_L17.so", "9a48fd4ae87c50e8c42346438ed04a4df994d443e75d7f1b38c4ba43cd3869b3", "put back the output size outsz2560_a1_v1"),
     # L19: the encoder side with the MP4 header heights (ogfile2560_hs_s_a1_v2: tkhd, stsd and Sony's PROF say 3840x2560). L20 puts back
@@ -115,8 +127,8 @@ SAYS = what_it_says.camera(
     switch_clears_log=True, own_stop=(0x42b1ba, 0x42b1ad), own_stop_from=0x42b39f, frames="r10", stamp=4)
 LEVELS.update({k: {"L": 200, "S": 300, "C": 400, "N": 500, "I": 700, "R": 800, "W": 900, "T": 1100, "P": 1200}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 # The sensor steps' libraries print the build id of their design; a step whose library prints another one does not count as done.
-STEP_BUILD = {"L5": "89d114f53e0886a99a8570de983fcb7d", "R5": "9f0ae32c949d62ac26e72a95a176f230", "T5": "9031e1771ccc52de94d975fcbe04c891",
-              "P16": "8c2c983cff3b9a97135b9e7ff8e64dda"}
+STEP_BUILD = {"L5": "3125a0b06cdaa1360977488906c5c335", "R5": "a0cd29627a08643294b071a2c6c219a5", "T5": "df9c71cd3c12c8d6c2836ba10fc38b31",
+              "P16": "063d87d3f859ca23b05d8a6434b68782"}
 STEP_BUILD.update({"L6": STEP_BUILD["L5"], "R6": STEP_BUILD["R5"], "T6": STEP_BUILD["T5"], "P17": STEP_BUILD["P16"]})
 WHICH = "check"
 DESIGN_MODES = ("0x820", "0x2820", "0x8c0", "0x28c0")
@@ -534,7 +546,7 @@ def run_helper(data):
     try:
         import emu_a1
     except Exception:
-        text = "a1read a1read_v3 %s for ILCE-1 4.00; read-only\n== file /proc/version\nLinux (simulated)\n\n== end 18 bytes\n== summary\nVERDICT READY (canned)\n== done\n" % WHICH
+        text = "a1read a1read_v4 %s for ILCE-1 4.00; read-only\n== file /proc/version\nLinux (simulated)\n\n== end 18 bytes\n== summary\nVERDICT READY (canned)\n== done\n" % WHICH
         return text.encode(), "canned"
     r, text = emu_a1.run(bytes(data))
     if r.bad:
@@ -629,7 +641,7 @@ def selftest(lib):
     cells = reference()["window_cells"]
     states = {key: window_state({n: v[key] for n, v in cells.items()}, cells) for key in ("stock", "test7", "open_gate")}
     check(states == {"stock": "stock", "test7": "test 7", "open_gate": "open gate"} and "OFF" in window_text({n: v["stock"] for n, v in cells.items()})
-          and "ON, first row 79, 2452 rows" in window_text({n: v["test7"] for n, v in cells.items()}) and "ON, first row 79, 2896 rows" in window_text({n: v["open_gate"] for n, v in cells.items()}),
+          and "ON, first row 287, 2452 rows" in window_text({n: v["test7"] for n, v in cells.items()}) and "ON, first row 79, 2896 rows" in window_text({n: v["open_gate"] for n, v in cells.items()}),
           "the sensor's window cells are read as stock, test 7 and open gate")
     seen = {key: decode_pages(model_pages(key)) for key in states}
     check(all(d["sensor_registers"]["closest_column"] == 2 and d["sensor_registers"]["rows_equal_per_column"][2] == 87

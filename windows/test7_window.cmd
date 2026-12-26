@@ -4,12 +4,12 @@ rem Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
 rem Part of the A1 open gate test kit, https://github.com/ArcaneLantern/a1-open-gate-test; terms and credits in NOTICE.
 rem For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
 rem never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
-set "VERSION=0.10"
+set "VERSION=0.11"
 title A1 test7 window - kit %VERSION%
 echo ==== A1 test7 window, kit %VERSION% ====
-echo A1 open gate test kit %VERSION% (build 96fb49b6c4e6508d20eab1ffcc37f48d) - Copyright (C) 2026 Arcane Lantern, https://github.com/ArcaneLantern
+echo A1 open gate test kit %VERSION% (build f3466584ec7ac7f25ed164389952c6af) - Copyright (C) 2026 Arcane Lantern, https://github.com/ArcaneLantern
 echo GPL-3.0-only with additional terms (see NOTICE). No warranty: patching a camera is at your own risk.
-rem A1 (firmware 4.00): TEST 7 (run this FIRST; cold boot, tripod, manual focus, SteadyShot OFF): only the sensor's picture window is switched on, with as many rows as stock, taken from the top of the sensor. Does the framing move by about 9% (more of the scene at the TOP, less at the bottom), with normal colours? Blue, or fine bands: stop there and send one frame. Ends with the read-only Movie check.
+rem A1 (firmware 4.00): TEST 7 (ONLY if the picture of open_gate_apply has bands or a colour cast; cold boot, tripod, manual focus, SteadyShot OFF): only the sensor's picture window is switched on, with as many rows as stock, moved up by 120 rows of the picture. Does the framing move by about 5% (more of the scene at the TOP, less at the bottom), and is the picture clean? Bands or a colour cast: please send a short clip of a plain, bright surface too. Ends with the read-only Movie check.
 rem WRITES into the camera's memory (not firmware, not settings). A cold boot (battery out for 10 seconds) returns it to stock; whether the power switch does is not known.
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (

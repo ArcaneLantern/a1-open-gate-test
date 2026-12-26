@@ -81,14 +81,17 @@ additional terms above cover Arcane Lantern's material. Thank you to:
                           that the picture had not moved (A1 II kit,
                           issue 2)
   jacky5ting-ops          running test 7, the open gate and test 6 of kit 5.0
-                          on an A1 II, measuring the bands in the clips, and
+                          and test 7 of kit 5.2 on an A1 II, measuring the
+                          bands in the clips, and
                           finding the fault in the dump's register check
                           (A1 II kit, issue 4)
   Maximapple              keeping the device serial number out of the
                           session log (pull request 1); comparing the
                           sensor tables of the A1 and the A1 II (issue 2);
                           naming the picture window's start row as the likely
-                          cause of the bands (A1 II kit, issue 4)
+                          cause of the bands of the A1 II's kit 5.0, and the
+                          table rows that test 7 leaves at stock as a likely
+                          cause of those of its kit 5.2 (A1 II kit, issue 4)
   jeromykovatana          the reading of the camera's own stop in
                           CAM_VD_SEQUENCE that dump_info names
                           (zve10ii-open-gate-test issues 3, 4 and 6)

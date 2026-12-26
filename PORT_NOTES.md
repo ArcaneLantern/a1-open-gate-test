@@ -1,9 +1,10 @@
 # A1 4.00 open gate: port notes
 
-Status 2026-12-25, kit 0.10: the picture window's start row corrected, and the dump's register check with it. Built from the firmware 4.00
-files and emulated. The sensor steps (P16, L5, R5, T5) have **not run on an A1**. An A1 II, whose sensor tables are the same, ran the values of
-kit 0.8 (its own kit 5.0, 25 December 2026): it recorded 3840 x 2560 without a restart, with a blue cast and fine bands. L16, L19, I19, S16
-and C19 have been applied on an A1 (17 December 2026, every one DONE; no clip recorded).
+Status 2026-12-26, kit 0.11: two slips in the picture records of the open gate corrected, and test 7 moved to a place that fits the map of the
+autofocus rows. Built from the firmware 4.00 files and emulated. The sensor steps (P16, L5, R5, T5) have **not run on an A1**. An A1 II, whose
+sensor tables are the same, ran the values of kit 0.8 (its own kit 5.0, 25 December 2026): it recorded 3840 x 2560 without a restart, with a blue
+cast and fine bands. It also ran test 7 of kit 0.10 (its own 5.2, 26 December 2026): neither of those, but bands of the test's own. L16, L19,
+I19, S16 and C19 have been applied on an A1 (17 December 2026, every one DONE; no clip recorded).
 
 ## The camera's software, in one paragraph
 
@@ -25,7 +26,7 @@ bodies (A1 and A1 II; the same tables):
 | Register | Matrix row | What it sets | Stock 4K | Test 7 | Full height |
 |---|---|---|---|---|---|
 | 0x0039 | 13 | picture window on / off | 0 | 1 | 1 |
-| 0x001f, 0x0020 | 3, 4 | its first row (low byte, high bits) | 382, unused | 79 | 79 |
+| 0x001f, 0x0020 | 3, 4 | its first row (low byte, high bits) | 382, unused | 287 | 79 |
 | 0x0021, 0x0022 | 5, 6 | its number of rows / 4 (low byte, high bits) | 1714, unused | 613 | 724 |
 | 0x0029, 0x002a, 0x005d | 8, 9, 18 | autofocus rows: start, half-height, count | 6, 25, 58 | stock | 1, 30, 63 |
 
@@ -45,7 +46,15 @@ bodies (A1 and A1 II; the same tables):
     in the same issue, from the tables alone.
   - *Kit 0.10* takes the row margins of Sony's own cropped 2x2 mode 0x7e0 (6, 4, .., 4, 0) and band row 2, so LC [4] = 95 and the start is
     95 - 12 - 4 = 79. The 2,880 picture rows are the same sensor rows as before; the rows sent (3,189) and the read-out length stay too.
-  - *Not shown:* that this is the whole cause. Test 7 shows it first.
+  - *On a camera:* test 7 on an A1 II started on 79 (jacky5ting-ops, 26 December 2026): no blue cast, and none of the bands of 8 sensor rows.
+- **The autofocus rows' map (kit 0.11).** The sensor's autofocus pixels sit in fixed rows, the same ones in every 60 (30 in the 2x2 read-out). Every
+  movie picture record points at up to three bit maps of these rows (+0x948, +0x94c, +0x950; length at +0x958)
+  and says at +0x95e at which sensor row its picture starts. In all six stock movie settings of both bodies that is the real row, crop [3].
+  - So a design has to write the row it uses, or move the picture by a multiple of 30 rows of the read-out. The full open gate writes it
+    (offset 0). Test 7 of kit 0.10 moved the picture by 224 rows and wrote nothing, so the camera corrected the wrong rows.
+  - *On a camera:* that test's clip has bands every 30 rows of the read-out (26.7 output rows; jacky5ting-ops, issue 4 of the A1 II kit). Blue is lowest on rows 9 to 11 and
+    14 to 16 of every 30 in an older A1 II clip whose picture came 20 rows late; the third map marks rows 9, 10, 15 and 16.
+  - *Not shown:* that a clip is clean when the map fits. The records of the full open gate have not run at the right start row yet.
 - **Who waits:** the picture stage waits for the last row its picture record names, the autofocus stage for the last row of its layout. When a
   stage is still busy after 11 frames the camera core forces an exception ('S-Ele Refresh ng', pc 0x42b1ba) and the camera restarts.
 
@@ -59,20 +68,29 @@ Counted this way, every result so far comes out right (`a1_rows.py`; rows per fr
 | old open gate and old test 5 (`ogsq_a1_v1`, `ogbb_a1_v1`) | 2,745 | 3,193 | restarted |
 | kit 0.8, test 7 (`fhband_a1_v2`) | 2,725 | 2,725 | on an A1 II: recorded, blue and banded |
 | kit 0.8, open gate (`ogsq_a1_v2`) | 3,189 | 3,189 | on an A1 II: recorded 3840 x 2560, blue and banded |
-| **kit 0.10, test 7** (`fhband_a1_v3`) | 2,725 | 2,725 | not run |
-| **kit 0.10, open gate, real rows, test 5** (`ogsq`, `ogh2880`, `ogbb_a1_v3`) | 3,189 | 3,189 | not run |
+| kit 0.10, test 7 (`fhband_a1_v3`) | 2,725 | 2,725 | on an A1 II: recorded, no blue cast; bands every 30 rows, from the map |
+| kit 0.10, open gate, real rows, test 5 (`ogsq`, `ogh2880`, `ogbb_a1_v3`) | 3,189 | 3,189 | not run |
+| **kit 0.11, open gate, real rows, test 5** (`ogsq`, `ogh2880`, `ogbb_a1_v4`) | 3,189 | 3,189 | not run |
+| **kit 0.11, test 7** (`fhband_a1_v4`) | 2,725 | 2,725 | not run |
 
 The autofocus stage waits for 2,725 rows in every one of them. The builders now refuse a design in which a stage waits for more rows than
-the sensor sends, or whose window starts off the step of 8.
+the sensor sends, whose window starts off the step of 8, whose picture lies where its map does not
+fit, or whose records keep another frame's row count.
+
+- **Two slips in the picture records, corrected in kit 0.11.** 268 fields of a record pair follow one of the frame's row counts by the same rule in all
+  six stock movie settings (`a1_rows.py`); the builders now check every one. The designs of kits 0.8 and 0.10 left 16 of them at the stock margin
+  above the picture, 8 rows, where the new frame has 4. And the pair of modes 0x2820 and 0x28c0 (RAW output over HDMI) leaves 302 fields empty
+  where the 4K pair holds a value; our designs wrote row counts into 98 of them (test 5: 8). They stay empty now. The picture's effect of
+  either slip is not known.
 
 ## Steps
 
 | Step | Design | What it changes |
 |---|---|---|
-| P16 / P17 | `fhband_a1_v3` | test 7: only the picture window, on, from row 79, 613 x 4 rows: as many as stock, from the top of the sensor (5 matrix cells) |
-| L5 / L6 | `ogsq_a1_v3` | register matrix column 2 (sensor mode 0x14, 2x2 binning; used by the four FF 4K drive modes 0x820, 0x2820, 0x8c0, 0x28c0 only): the picture window at full height and the autofocus rows with it (8 cells); six table spans; four picture records (first stage 4332 x 2888, squeezed by the first scaler into the stock 4320 x 2430 front end); four stored records with the sampling ratio 27/32, NTSC and PAL forms |
-| R5 / R6 | `ogh2880_a1_v3` | the same window; the first scaler keeps all 2,880 rows |
-| T5 / T6 | `ogbb_a1_v3` | diagnostic (test 5): the same window; the stock-size picture taken 444 rows further down, so that its last row is the last one the sensor sends |
+| L5 / L6 | `ogsq_a1_v4` | register matrix column 2 (sensor mode 0x14, 2x2 binning; used by the four FF 4K drive modes 0x820, 0x2820, 0x8c0, 0x28c0 only): the picture window at full height and the autofocus rows with it (8 cells); six table spans; four picture records (first stage 4332 x 2888, squeezed by the first scaler into the stock 4320 x 2430 front end); four stored records with the sampling ratio 27/32, NTSC and PAL forms |
+| R5 / R6 | `ogh2880_a1_v4` | the same window; the first scaler keeps all 2,880 rows |
+| T5 / T6 | `ogbb_a1_v4` | diagnostic (test 5, if the open gate restarts the camera): the same window; the stock-size picture taken 444 rows further down, so that its last row is the last one the sensor sends |
+| P16 / P17 | `fhband_a1_v4` | diagnostic (test 7, if the open gate's picture has bands or a colour cast): only the picture window, on, from row 287 = 527 - 240, 613 x 4 rows: as many as stock, 120 rows of the picture (4.9 %) further up (4 matrix cells; the first row's high byte is the stock one) |
 | L16 / L17 | `outsz2560_a1_v1` | one word of the movie size table (0x14b774c): 3840x2160 -> 3840x2560 |
 | L19 / L20, N19 | `ogfile2560_hs_s_a1_v2` / `_v1` | 101 av-cam sites + 4 libmpr rows (XAVC HS 4K and XAVC S 4K encode at 2560 rows), v2 also the two MP4 header heights |
 | I19 / I20 | `ogfilesi2560_a1_v1` | XAVC S-I 4K: 16 av-cam sites + 1 libmpr row |
@@ -86,14 +104,14 @@ does not, but only RAW output over HDMI needs that). No resize-override step: th
 ## Checked offline
 
 - Sensor: the camera core's own copy, start and send routines run in Unicorn for each drive mode: with the new designs the four 4K modes send
-  window on, start 79, rows 613 or 724, and no other mode changes. The row model rebuilds the A1's own stock record pairs from each other
+  window on, start 79 and 724 x 4 rows (test 7: 287 and 613 x 4), and no other mode changes. The row model rebuilds the A1's own stock record pairs from each other
   with 0 differences (4 cross-rebuilds); the stored records come from the A1's own calculator, stock and with the design's cells.
 - Encoder: every site ported 1:1 from the A7 IV / A7S III / FX3 designs (unique context matches); 30 emulation checks; the MP4 writer
   gives 3840x2560 for all 416 accepted requests.
 - Raw format: the normal 4K modes write one byte per pixel (0x4337c2: format 6 unless the RAW-output word is 2).
 - Resize set-up emulated: first scaler 4320x2430 (the records'), output 3840x2560 in all four modes. The A1 II's own set-up gave the same on a camera.
 - Screen: 82 emulated cases of the C3 routine, 20 of the A1's own display code.
-- Helper libraries: 161 emulated write cases (apply, repeat, put back, wrong guard, lost write, other cameras' kits refused), 32 read
+- Helper libraries: 165 emulated write cases (apply, repeat, put back, wrong guard, lost write, other cameras' kits refused), 34 read
   cases with 4 foreign kits; runner self-tests and every launcher's dry run from the published tree; Linux takeover tests in WSL.
 - The restart check: read back on 34 saved dumps from both bodies, with the restarts and their times as found by hand.
 
@@ -108,7 +126,7 @@ does not, but only RAW output over HDMI needs that). No resize-override step: th
 
 ## Not known until an A1 runs it
 
-1. **Whether the picture is clean with the window's start on row 79**, and whether the A1 takes the window as the A1 II does. Test 7 answers both.
+1. **Whether the full open gate's picture is clean**, and whether the A1 takes the window as the A1 II does. `open_gate_apply` answers both.
    (A mode swap like the A1 II kit's test 6 is no way out: it restarted the first A1 II that ran it with the right table values.)
 2. Whether the resize set-up's output limit branch is taken for the 4K movie request (it would give 3840x2430 picture rows with the
    squeezed form; the real-rows form is immune; the closing dump prints the view and says so).

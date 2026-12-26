@@ -34,7 +34,21 @@ Where the picture window may start (2026-12-25, after kit 5.0 ran on an A1 II): 
   - the focus magnifier, the only code that moves the window, rounds its position down to 8 rows (A1 0x348b0c clears the low three bits; A1 II
     0x3d4b64 divides by the step at object +0x6a6, which 0xa0d792 sets to 8)
   - the designs of 2026-12-24 (v2) start at 83, 3 mod 8. On the camera they recorded without a restart, with a strong blue cast and a pattern that
-    repeats every 4 rows of the picture = 8 rows of the sensor. The v3 designs start at 79, which is also right in groups of 16.
+    repeats every 4 rows of the picture = 8 rows of the sensor. The v3 designs start at 79, which is also right in groups of 16. Test 7 v3 ran on an
+    A1 II (kit 5.2, 2026-12-26): the strong cast and the 8-row pattern were gone.
+
+Where the autofocus pixels are (2026-12-26): in fixed rows of the sensor, the same ones in every 60 physical rows. The camera corrects them by maps.
+  - every movie picture record points to up to three maps (+0x948, +0x94c, +0x950: one bit per row, lowest bit first; +0x958 = their length in 32-bit
+    words; the loader is at A1 II 0x7def90) and says at +0x95e which sensor row the stage's first row is. In all six stock settings that is the real one.
+  - where the picture lies elsewhere the camera corrects the wrong rows, and the real autofocus rows stay dark in blue: bands every 60 physical rows (30
+    rows of the 4K picture). A clip of fhband_a1m2_v1, which delays the picture by 20 rows, has its blue dips on rows 9 to 11 and 14 to 16 of
+    every 30 sensor rows; the third map marks 9, 10, 15, 16. Test 7 v3 moves the picture by 224 rows and leaves the records alone: bands too.
+  - so a design writes the row it uses into +0x95e (the full-height designs do), or moves the picture by a multiple of 30 rows (test 7 v4: 120).
+
+Record fields that follow a row count (2026-12-26): 268 16-bit fields of a picture-record pair follow one of the frame's row counts by the same rule in
+all six stock settings. The v2 and v3 designs left 16 of them at the stock margin above the picture (8 rows, where their frames have 6 and 4).
+The pair for RAW output over HDMI (modes 0x2820 and 0x28c0) leaves 302 fields empty in stock where the 4K pair holds a value (90 of the 268 among them), and
+they must stay empty. v1 to v3 wrote row counts into 98 of them (the full open gate) or 8 (the bottom band, whose v4 is right). The mode swap fills them all.
 """
 import json
 import struct
@@ -57,8 +71,12 @@ MAGNIFIER = {"a1_400": ((0x348B0C, "22f00700"),),       # bic r0, r2, #7
                           (0x3D4B64, "94f8a606"), (0x3D4B6C, "91fbf0f1"), (0x3D4B70, "01fb00f5"))}      # ldrb r0 / sdiv r1, r1, r0 / mul r5, r1, r0
 # what ran on a camera (evidence/a1/tester_*, evidence/a1m2/tester_*): design -> True = ran, False = restarted
 RAN = {"fhband_a1m2_v1": True, "ogsq_a1m2_v1": False, "ogbb_a1m2_v1": False, "ogm2_a1m2_v1": False, "fhband_a1m2_v2": True, "ogsq_a1m2_v2": True,
-       "ogm2_a1m2_v2": False, "ogsq_a1_v1": False, "ogbb0_a1_v1": True, "ogbb16_a1_v1": False}
-CLEAN = {"fhband_a1m2_v1": True, "ogbb0_a1_v1": True, "fhband_a1m2_v2": False, "ogsq_a1m2_v2": False}       # False = blue cast and bands
+       "ogm2_a1m2_v2": False, "fhband_a1m2_v3": True, "ogsq_a1_v1": False, "ogbb0_a1_v1": True, "ogbb16_a1_v1": False}
+# False = bands or a colour cast: fhband v1 every 30 rows (measured in the clip of 2026-11-26), ogbb0 "faint interlaced-looking lines" in live view
+# (2026-11-30), v2 every 4 rows with a strong blue cast, fhband v3 every 30 rows
+CLEAN = {"fhband_a1m2_v1": False, "ogbb0_a1_v1": False, "fhband_a1m2_v2": False, "ogsq_a1m2_v2": False, "fhband_a1m2_v3": False}
+MAPS, MAP_WORDS, MAP_ROW, MAP_PERIOD = (0x948, 0x94C, 0x950), 0x958, 0x95E, 60           # the autofocus pixels' rows; the period in physical rows
+RECORD, RULE_FIELDS = 0xBB8, 268                        # a picture record's length; its pair's fields that follow a row count in all six stock settings
 OTHER_FAULT = {"ogm2_a1m2_v2"}                          # restarted although no stage waits for a missing row: the mode swap has another fault
 
 
@@ -139,15 +157,21 @@ def check_stock(G):
     k4 = im.window(G.MCOL)
     assert k4 == {"mode": 0x14, "on": 0, "A": 382, "B": 1714, "s": 6, "n": 25, "n33": 58}, k4
     # the records and layouts of the movie pairs count in these rows
-    recs = 0
+    recs = maps = 0
     for fam in list(G.FAMILY.values()) + list(G.OTHER.values()):
         at, m = fam
         i = ids.index(m)
         s0, s1 = im.row(G.S0, i), im.row(G.S1, i)
         P, S = s1[9] + s1[13] + s1[15], sum(s0[10:16])
+        period = MAP_PERIOD // BINNING[im.window(im.column(i))["mode"]]
         for a in at.values():
             assert tuple(im.u16(a + o) for o in (0x290, 0x2A0, 0x2B4, 0x2B6)) == (P, P + S - 1, s1[9], P + s0[10] + s0[11]), (hex(m), hex(a))
             recs += 1
+            assert im.u16(a + MAP_ROW) == im.row(G.CROP, i)[3], (hex(m), hex(a))            # the stage's first row, as the crop table has it
+            for rows in map_rows(im, a):
+                assert all(x + period in rows for x in rows if x + 2 * period <= max(rows)), (hex(m), hex(a))
+                maps += 1
+    assert len(row_field_rules(G)) == RULE_FIELDS
     lay = LAYOUTS[G.BUILD]
     for a in lay["4K"]:
         for pair in G.PAIRS.values():
@@ -155,6 +179,7 @@ def check_stock(G):
         assert im.u16(a + LAY_INDEX) == 0
     return {"columns with a picture window that obey 4B = rows + 2": on_b, "of them A = LC[4] - binning x lead - 4": on_a,
             "columns whose autofocus rows follow n": af, "movie records that count in these rows": recs,
+            "maps of the autofocus pixels' rows with a period of 60 sensor rows": maps, "record fields that follow a row count": RULE_FIELDS,
             "window and band starts on the 8-row step": sum(len(v) for v in starts.values())}
 
 
@@ -167,6 +192,80 @@ def interface_differs(im, rec, lay):
             if a != b:
                 out.append((ro + 2 * k, a, b))
     return out
+
+
+def map_rows(im, rec):
+    """The rows each of a picture record's maps of the autofocus pixels marks (sets; a map without a marked row is left out)."""
+    out = []
+    for o in MAPS:
+        a = struct.unpack("<I", im.rd(rec + o, 4))[0]
+        words = struct.unpack("<%dI" % im.u16(rec + MAP_WORDS), im.rd(a, 4 * im.u16(rec + MAP_WORDS))) if a else ()
+        out.append({32 * k + b for k, w in enumerate(words) for b in range(32) if w >> b & 1})
+    return [s for s in out if s]
+
+
+def frame_facts(im, mode):
+    """The row counts of a mode's frame that a record field may follow alone (heights are left out: a squeezed picture changes how those relate)."""
+    i = im.G.ids().index(mode)
+    s0, s1 = im.row(im.G.S0, i), im.row(im.G.S1, i)
+    P, (black, lead, above, active, below, trail) = s1[9] + s1[13] + s1[15], s0[10:16]
+    return {"lead": lead, "trail": trail, "margin above": above, "margin below": below, "lead + margin": lead + above, "margin + trail": below + trail,
+            "lead + trail": lead + trail, "both margins": above + below, "black + lead": black + lead, "autofocus + black + lead": P + black + lead,
+            "sent": sum(s0[11:16]), "black + sent": sum(s0[10:16]), "stage rows to the last active one": above + active,
+            "last stage row": above + active + below - 1, "first active": black + lead + above, "autofocus": P}
+
+
+_RULES = {}
+
+
+def row_field_rules(G):
+    """{(half, offset): [(fact, factor, constant)]}: the record fields that follow a row count by one rule in all six stock movie settings."""
+    if G.BUILD not in _RULES:
+        im, found = Image(G), {}
+        fam = list(G.FAMILY.values())
+        pairs = fam + list(G.OTHER.values())
+        facts = [frame_facts(im, m) for _, m in pairs]
+        usable = [k for k in facts[0] if len({f[k] for f in facts[:len(fam)]}) > 1]
+        for h in "LR":
+            for o in range(0, RECORD, 2):
+                v = [im.u16(at[h] + o) for at, _ in pairs]
+                if len(set(v[:len(fam)])) == 1:
+                    continue
+                for k in usable:
+                    for q in (1, 2, 4, 8, 16, 32, 64):                                       # quarters: factors 1/4 to 16
+                        c = {4 * x - q * f[k] for x, f in zip(v, facts)}
+                        if len(c) == 1:
+                            found.setdefault((h, o), []).append((k, q, c.pop()))
+        _RULES[G.BUILD] = found
+    return _RULES[G.BUILD]
+
+
+def leftovers(G, sites, mode=0x8C0):
+    """Record fields that do not hold what the design's own frame asks for: [(half, offset, value, [wanted])]. None if the stage is not the frame's
+    (the bottom band, the mode swap)."""
+    im = Image(G, sites)
+    f = frame_facts(im, mode)
+    pair = G.PAIRS[next(p for p, modes in G.USES.items() if mode in modes)]
+    if im.window(im.column(G.ids().index(mode)))["mode"] != 0x14 or any(im.u16(a + 0x2B6) != f["autofocus + black + lead"] for a in pair.values()):
+        return None
+    out, stock = [], Image(G)
+    f0 = frame_facts(stock, mode)
+    for (h, o), rules in sorted(row_field_rules(G).items()):
+        v, want, own = im.u16(pair[h] + o), sorted({(q * f[k] + c) / 4 for k, q, c in rules}), stock.u16(pair[h] + o)
+        if own not in {(q * f0[k] + c) / 4 for k, q, c in rules}:                            # the RAW-output pair leaves it empty
+            assert own == 0, (h, hex(o), own)
+            want = [0]
+        if v not in want:
+            out.append((h, o, v, want))
+    return out
+
+
+def filled(G, sites):
+    """Fields that the pair for RAW output over HDMI leaves empty where the 4K pair holds a value, and that the design fills: [(half, offset, value)]."""
+    im, stock = Image(G, sites), Image(G)
+    four_k, raw = (G.PAIRS[next(p for p, modes in G.USES.items() if m in modes)] for m in (0x8C0, 0x2820))
+    assert four_k != raw
+    return [(h, o, im.u16(raw[h] + o)) for h in "LR" for o in range(0, RECORD, 2) if stock.u16(four_k[h] + o) and not stock.u16(raw[h] + o) and im.u16(raw[h] + o)]
 
 
 def rows_of(G, sites, mode=0x8C0):
@@ -195,6 +294,15 @@ def rows_of(G, sites, mode=0x8C0):
            "picture_rows_start_at": af + s0[10], "shared_interface_differs": interface_differs(im, recs[0], lays[0])}
     if w["on"]:
         out["window_start_off_step"] = (w["A"] - PHASE[w["mode"]]) % STEP
+    if w["mode"] in BINNING:                            # the sensor row the stage really starts on, against the one its record names for the maps
+        stock, b = Image(G), BINNING[w["mode"]]
+        j = next(j for j in range(G.NMODES) if stock.column(j) == c)
+        lc, lead = stock.row(G.LC, j)[4], stock.row(G.S0, j)[11]
+        first = w["A"] + 4 if w["on"] else lc - b * lead                                    # physical; as in check_stock
+        base = lc - b * stock.row(G.CROP, j)[3]
+        off, rest = divmod(first - base + b * (out["picture_starts_at"] - out["picture_rows_start_at"]) - b * im.u16(recs[0] + MAP_ROW), b)
+        assert rest == 0
+        out["autofocus_map_off"], out["autofocus_map_period"] = off, MAP_PERIOD // b
     assert len({im.u16(r + 0x290) for r in recs}) == len({im.u16(r + 0x2B6) for r in recs}) == 1
     return out
 
@@ -208,18 +316,25 @@ def faults(r):
 
 
 def picture_faults(r):
-    k = r.get("window_start_off_step", 0)
-    return [f"the picture window starts at {r['window']['A']}, {k} rows off the sensor's {STEP}-row step: blue cast and bands"] if k else []
+    k, off = r.get("window_start_off_step", 0), r.get("autofocus_map_off", 0)
+    out = [f"the picture window starts at {r['window']['A']}, {k} rows off the sensor's {STEP}-row step: blue cast and bands"] if k else []
+    if off % r.get("autofocus_map_period", 1):
+        out.append(f"the picture lies {off} rows from where its record places it: bands every {r['autofocus_map_period']} rows")
+    return out
 
 
-def require(G, sites, modes, label="", old=False):
-    """For the builders: no stage may wait for a row the sensor does not send, and the picture window starts on the sensor's 8-row step, in every
-    one of the modes. old = a design of 2026-12-24, rebuilt as it was (its start is off the step). Returns one mode's rows."""
+def require(G, sites, modes, label="", old=False, raw_pair=True):
+    """For the builders, in every one of the modes: no stage may wait for a row the sensor does not send; the picture window starts on the sensor's 8-row
+    step; the picture lies where its record places it on the maps of the autofocus pixels; no record field keeps another frame's row count; and the pair
+    for RAW output over HDMI keeps its empty fields (raw_pair=False: not asked, for the mode swap, which fills them all). old = a design of 2026-12-24 or
+    12-25, rebuilt as it was (only the first of these). Returns one mode's rows."""
     r = None
     for m in modes:
         r = rows_of(G, sites, m)
         assert not faults(r), (label, hex(m), faults(r))
         assert old or not picture_faults(r), (label, hex(m), picture_faults(r))
+        assert old or not leftovers(G, sites, m), (label, hex(m), [(h, hex(o), v, want) for h, o, v, want in leftovers(G, sites, m)])
+    assert old or not raw_pair or not filled(G, sites), (label, "the RAW pair's empty fields", [(h, hex(o), v) for h, o, v in filled(G, sites)][:12])
     return r
 
 
@@ -237,14 +352,15 @@ def main():
             if tag not in f.stem or not f.stem.startswith(("fhband", "og")) or f.stem.startswith(("ogfile", "ogfilesi")):
                 continue
             r = rows_of(G, design_sites(f.stem))
-            bad, blue = faults(r), picture_faults(r)
+            bad, blue, left, full = faults(r), picture_faults(r), leftovers(G, design_sites(f.stem)), filled(G, design_sites(f.stem))
             seen, clean = RAN.get(f.stem), CLEAN.get(f.stem)
             good = seen is None or f.stem in OTHER_FAULT or (seen == (not bad) and (clean is None or clean == (not blue)))
-            agree = "" if seen is None else "   | camera: " + ("ran" if seen else "restarted") + ("" if clean is None else ", clean picture" if clean else ", blue cast and bands")
+            agree = "" if seen is None else "   | camera: " + ("ran" if seen else "restarted") + ("" if clean is None else ", clean picture" if clean else ", bands or a colour cast")
             agree += "" if seen is None else " (another fault than missing rows)" if f.stem in OTHER_FAULT else " = as the rules say" if good else "  !! THE RULES SAY OTHERWISE"
             ok &= good
             print("   %-20s sent %4d  picture stage %4d  autofocus stage %4d  -> %s%s"
-                  % (f.stem, r["sent"], r["picture_stage_waits_for"], r["autofocus_stage_waits_for"], "; ".join(bad + blue) or "no stage waits for a missing row", agree))
+                  % (f.stem, r["sent"], r["picture_stage_waits_for"], r["autofocus_stage_waits_for"], "; ".join(bad + blue + (["%d record fields with another frame's row count" % len(left)] if left else [])
+                                                                                                             + (["%d empty RAW fields filled" % len(full)] if full else [])) or "right", agree))
     print("every camera result agrees with the rules" if ok else "!! A CAMERA RESULT DISAGREES WITH THE RULES")
     return 0 if ok else 1
 

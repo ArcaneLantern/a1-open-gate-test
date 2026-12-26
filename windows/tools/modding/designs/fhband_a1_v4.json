@@ -1,9 +1,9 @@
 {
- "design": "fhband_a1_v3",
- "build_id": "8c2c983cff3b9a97135b9e7ff8e64dda",
+ "design": "fhband_a1_v4",
+ "build_id": "063d87d3f859ca23b05d8a6434b68782",
  "build": "a1_400",
  "camera": "ILCE-1 (A1), firmware 4.00",
- "title": "A1 test 7: the picture window of the 4K sensor mode switched on and moved to the top of the sensor, same number of rows as stock",
+ "title": "A1 test 7: the picture window of the 4K sensor mode switched on and moved up by 120 rows of the picture, same number of rows as stock",
  "kind": "ram_words",
  "artifact": "cpapp-b.bin, its loaded image in coprocessor RAM: the words are in the file, the change is made in RAM only",
  "artifact_sha256": "5c8528f46f5a8aa49179089c82b5944ef6b260a859e30a93f53a9b46c4208b12",
@@ -11,8 +11,8 @@
  "status": "built from the firmware files; the rows were counted with build/a1_rows.py; never run on a camera",
  "table": "sensor register matrix 0xfc60d0 (32-byte rows: register pointer, one byte per column), column 2 = the four FF 4K modes",
  "summary": {
-  "words": 5,
-  "guards": 14,
+  "words": 4,
+  "guards": 13,
   "window": {
    "on": [
     0,
@@ -20,7 +20,7 @@
    ],
    "start": [
     382,
-    79
+    287
    ],
    "rows_div_4": [
     1714,
@@ -35,24 +35,18 @@
    "autofocus_rows": 263
   },
   "expected": {
-   "window registers obeyed": "a normal 16:9 picture whose framing is moved UP by about 9 % of the picture height",
-   "window registers not obeyed": "a picture exactly like stock: do not go on to the full height",
+   "window registers obeyed": "a normal 16:9 picture whose framing is moved UP by about 5 % of the picture height",
+   "window registers not obeyed": "a picture exactly like stock",
    "restart": "the sensor sends something else with the window on: the dump says what",
-   "blue cast or bands": "the start row is not the whole cause: do not go on to the full height"
+   "bands every 30 rows": "the maps of the autofocus pixels' rows do not work as a1_rows.py reads them"
   }
  },
  "sites": [
   {
    "ram_address": "0xfc6134",
    "old": "7e1f7e7e",
-   "new": "7e1f4f7e",
-   "note": "register matrix row 3 (sensor register 0x001f, shadow +0xc), columns 0 to 3: column 2 126 -> 79 (picture window: start, low byte)"
-  },
-  {
-   "ram_address": "0xfc6154",
-   "old": "01030101",
-   "new": "01030001",
-   "note": "register matrix row 4 (sensor register 0x0020, shadow +0x10), columns 0 to 3: column 2 1 -> 0 (picture window: start, high bits)"
+   "new": "7e1f1f7e",
+   "note": "register matrix row 3 (sensor register 0x001f, shadow +0xc), columns 0 to 3: column 2 126 -> 31 (picture window: start, low byte)"
   },
   {
    "ram_address": "0xfc6174",
@@ -86,13 +80,8 @@
   },
   {
    "ram_address": "0xfc6150",
-   "bytes": "74f40a01",
-   "note": "matrix row 4: its register pointer"
-  },
-  {
-   "ram_address": "0xfc6158",
-   "bytes": "03050505010101040401040101040401",
-   "note": "matrix row 4: columns 4 to 19"
+   "bytes": "74f40a01010301010305050501010104",
+   "note": "matrix row 4: its register pointer and columns 0 to 11, among them column 2 (picture window: start, high bits, 1: the design keeps it)"
   },
   {
    "ram_address": "0xfc6170",
@@ -162,7 +151,7 @@
  "precondition": "written in USB Mass Storage, before the camera enters Movie; every other sensor step put back first",
  "restore": "write the old words back, or take the battery out",
  "not_shown": [
-  "a clean picture: the start row is worked out from Sony's own tables and code, not seen on a camera (v2, start 83, ran on an A1 II with a blue cast and bands)",
+  "a clean picture: v3, moved by 224 rows, ran on an A1 II with bands every 30 rows; that a multiple of 30 rows is free of them is worked out from the maps in the firmware file, not seen on a camera",
   "anything else on a camera"
  ]
 }

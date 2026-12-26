@@ -55,14 +55,21 @@ other steps have (with the kit of 29 November 2026: every one ended in DONE). Ho
   sit in fixed rows of the sensor, the same ones in every 60. The camera corrects these rows by a map, and each picture record says at which row
   of the sensor its picture starts. Test 7 moved the picture by 224 rows and left the records alone, so the wrong rows were corrected. The full
   open gate writes the records itself, so its picture and its map belong together. Test 7 can therefore not say whether the open gate is right,
-  and the open gate now comes first. Test 7 of this kit moves the picture by 120 rows, four times the map's 30: the map fits again.
-  The same check found two slips in the picture records of the kits before this one. 16 places of each pair kept the stock margin of 8 rows above
-  the picture, where the new frame has 4; and the pair for RAW output over HDMI had row counts in 98 places that the camera leaves empty. Both
-  are right now. All of this is worked out from the firmware: no camera has run it.
+  and the open gate now comes first. Since then test 7 moves the picture by 120 rows, four times the map's 30: the map fits again.
+  The same check found two things in the picture records of the kits before it. 16 places of each pair kept the stock margin of 8 rows above the
+  picture, where the frame then had 4; and the pair for RAW output over HDMI had row counts in 98 places that the camera leaves empty. Kit 0.11
+  changed both.
+
+  THE VERSION THAT RECORDED (kit 0.12). The values of kit 0.11 (kit 5.3 of the A1 II) broke up the live picture and restarted the A1 II that had
+  recorded with those of kit 0.8 (kit 5.0 there), in both of its runs (jacky5ting-ops, 26 December 2026). Between the two the start row, the
+  margins and those places in the picture records had all changed, so the runs do not say which of them does it. This kit takes kit 0.8's open
+  gate again and changes one thing: the window starts on row 87 instead of 83, on the step of 8 rows, and the places that name that row go with
+  it. The margins are the old ones again. Only the records for RAW output over HDMI, which ordinary recording does not use, keep their 98
+  places empty, as the camera leaves them. All of this is worked out from the firmware: no camera has run it.
 
   WHAT TO RUN, in this order:
     apply  the full open gate (the launcher open_gate_apply)
-    test5  only if the full open gate restarts the camera. T5 only (ogbb_a1_v4): the full height, with the stock-size picture taken from the
+    test5  only if the full open gate restarts the camera. T5 only (ogbb_a1_v5): the full height, with the stock-size picture taken from the
            BOTTOM of the frame. It shows whether the rows below the stock band arrive.
     test7  only if the full open gate's picture has bands or a colour cast. P16 only (fhband_a1_v4): the picture window on, with as many rows as
            stock, moved up by 120 rows of the picture. No stage can run out of rows. The framing moves by about 5% of the picture height: more
@@ -70,7 +77,7 @@ other steps have (with the kit of 29 November 2026: every one ended in DONE). Ho
            full height itself.
   Each ends with the closing Movie check. A restart is harmless (the patch is memory only; the camera comes back stock).
 
-  apply    L5 sensor side (ogsq_a1_v4), L16 output size (outsz2560_a1_v1), L19 encoder side (ogfile2560_hs_s_a1_v2), I19 XAVC S-I 4K
+  apply    L5 sensor side (ogsq_a1_v5), L16 output size (outsz2560_a1_v1), L19 encoder side (ogfile2560_hs_s_a1_v2), I19 XAVC S-I 4K
            (ogfilesi2560_a1_v1), S16 screen at 3:2 (lcdratio32_a1_v1), C19 the C3 preview routine (lcdcycle_a1_v1).
            --no-screen leaves out S16 and C19; --no-meta uses N19 (the MP4 headers keep 3840x2160); --no-si leaves out I19;
            --real-rows uses R5 for L5; --panel-3x2 adds W16 (lcdfill_a1_v1). A step that finds its bytes already applied says NOTHING
@@ -119,7 +126,7 @@ STEPS = {"apply": ("L5", "L16", "L19", "I19"), "putback": ("I20", "L20", "L17", 
          "test7": ("P16",), "putback-test7": ("P17",), "test5": ("T5",), "putback-test5": ("T6",)}
 TESTS = ("test7", "test5")
 WHOLE = ("apply", "putback")
-HELPER_LABEL = "a1read_v4 "                       # the read-only helper of this kit: a check made with another kit does not count
+HELPER_LABEL = "a1read_v5 "                       # the read-only helper of this kit: a check made with another kit does not count
 RUNNER = HERE / "a1_run.py"
 LISTER = HERE.parent / "CT1_usb_first_contact" / "ct1_stage2_service.py"
 STILL = "still images (the Still/Movie/S&Q switch under the mode dial on Still; the mode dial on P, A, S or M)"
@@ -287,7 +294,7 @@ def movie_session(steps):
     say("       dark screen for a few seconds and then a normal picture = a restart)?")
     if "C19" in steps:
         say("       Press C3 a few times: the picture should get narrower bands (2:1, 2.25:1, 2.4:1) and come back to 3:2.")
-    say(">>> 3. Record one clip of 3 to 5 seconds.")
+    say(">>> 3. Only after those 15 seconds: record one clip of 3 to 5 seconds. (If the camera restarts, we then know whether you were recording.)")
     say(">>> 4. Plug the USB cable in again, still in Movie. Do NOT switch the camera off and leave the battery in.")
     for tries_left in (1, 0):
         say(AWAY)
@@ -311,7 +318,7 @@ def movie_session(steps):
         say("The steps are in place, but the camera was NOT IN A 4K MOVIE MODE since then, so this shows nothing about them yet.")
         if tries_left:
             say(">>> Unplug the cable, set %s," % MOVIE)
-            say("    watch the screen for 15 seconds, record a short clip, and plug the cable in again, still in Movie.")
+            say("    watch the screen for 15 seconds, only then record a short clip, and plug the cable in again, still in Movie.")
         else:
             say("Please run dump_info after you have been in Movie, before the camera is switched off.")
     lines = restart_log.describe(f["restart"], "A1") if f.get("restart") else []
@@ -330,7 +337,8 @@ def movie_session(steps):
             say("  (that is the camera core; the encoder side still holds its steps)")
         if state == "restarted":
             say("What you saw after the restart was the stock picture. This is a result, not a fault of the run: please send the newest folders in")
-            say("camera_private and say what the screen did right after you set Movie (odd or dark for a few seconds, then a normal picture?).")
+            say("camera_private, and say what the camera's log does not: what the screen did after you set Movie (odd or dark for a few seconds, then a")
+            say("normal picture?), whether you had pressed REC by then, and which recording mode, focus mode and SteadyShot setting were on.")
         else:
             say("Please send the newest folders in camera_private, and say whether the camera was switched off or its battery was out.")
         say("!" * 78)
@@ -386,7 +394,7 @@ def plan(a):
 
 # ------------------------------------------------------------ one USB session (one_session.py, 2026-11-29)
 
-NOT_READY_TEXT = b"a1read a1read_v4 check for ILCE-1 4.00; read-only\n== summary\nVERDICT NOT READY (simulated)\n== done\n"
+NOT_READY_TEXT = b"a1read a1read_v5 check for ILCE-1 4.00; read-only\n== summary\nVERDICT NOT READY (simulated)\n== done\n"
 
 
 def check_ready(facts):
@@ -559,10 +567,14 @@ def main():
     say()
     say("This WRITES into the running camera's memory (not its firmware, not its settings).")
     if applying:
-        if a.what != "screen":
-            say("THIS SENSOR STEP HAS NOT RUN ON AN A1 YET. On an A1 II an earlier open gate recorded, but blue and banded: its window started 4 rows")
-            say("  off the sensor's step. This one starts on the step; a test 7 on an A1 II did too, and its blue cast was gone. The rest was checked")
-            say("  against the A1's own firmware code and tables in emulation only.")
+        if a.what == "test7":
+            say("THIS SENSOR STEP HAS NOT RUN ON AN A1 YET. On an A1 II an earlier test 7 did: no blue cast, but bands of its own every 30 rows, because")
+            say("  it moved the picture by 224 rows. This one moves it by 120. It was checked against the A1's own firmware in emulation only.")
+        elif a.what != "screen":
+            say("THIS SENSOR STEP HAS NOT RUN ON AN A1 YET. On an A1 II the open gate of its kit 5.0 recorded, but blue and banded. The one of its kit 5.3,")
+            say("  which changed several things at once, restarted that camera. This one is the first of the two again with one change: its window starts")
+            say("  on row 87, on the sensor's step of 8 rows. It was checked against the A1's own firmware code and tables in emulation only.")
+        if a.what not in ("screen",):
             say("  Possible outcomes are listed in README.md. A restart is harmless: the patch is memory only, the camera comes back stock.")
         if a.what == "apply":
             say("  No test has to run before it. If its picture has bands or a colour cast, send us a short clip of it, then run test7_window.")

@@ -49,6 +49,11 @@ Record fields that follow a row count (2026-12-26): 268 16-bit fields of a pictu
 all six stock settings. The v2 and v3 designs left 16 of them at the stock margin above the picture (8 rows, where their frames have 6 and 4).
 The pair for RAW output over HDMI (modes 0x2820 and 0x28c0) leaves 302 fields empty in stock where the 4K pair holds a value (90 of the 268 among them), and
 they must stay empty. v1 to v3 wrote row counts into 98 of them (the full open gate) or 8 (the bottom band, whose v4 is right). The mode swap fills them all.
+
+What these rules do not explain (2026-12-26): ogsq_a1m2_v4 obeys all of them and RESTARTED an A1 II, twice (kit 5.3), where v2 had recorded (kit 5.0). Between the two the window's
+start went from 83 to 79, the frame's margins from 2 + 6 / 6 to 6 + 4 / 4 (2 spare rows instead of 4 behind the first scaler), and 16 margin fields from 8 to 4. Which of
+them did it is not known. v5 is v2 with the start on 87 and nothing else, so it keeps the stock 8 in those 16 fields where its frame has 6 (stock_margin below), and its window
+lies inside the rows Sony's own full-height modes read, 82 .. 5,889 (inside below: a precaution, not a proven rule: test 7 v3 ran with its window on 79 and the stock height).
 """
 import json
 import struct
@@ -71,13 +76,16 @@ MAGNIFIER = {"a1_400": ((0x348B0C, "22f00700"),),       # bic r0, r2, #7
                           (0x3D4B64, "94f8a606"), (0x3D4B6C, "91fbf0f1"), (0x3D4B70, "01fb00f5"))}      # ldrb r0 / sdiv r1, r1, r0 / mul r5, r1, r0
 # what ran on a camera (evidence/a1/tester_*, evidence/a1m2/tester_*): design -> True = ran, False = restarted
 RAN = {"fhband_a1m2_v1": True, "ogsq_a1m2_v1": False, "ogbb_a1m2_v1": False, "ogm2_a1m2_v1": False, "fhband_a1m2_v2": True, "ogsq_a1m2_v2": True,
-       "ogm2_a1m2_v2": False, "fhband_a1m2_v3": True, "ogsq_a1_v1": False, "ogbb0_a1_v1": True, "ogbb16_a1_v1": False}
+       "ogm2_a1m2_v2": False, "fhband_a1m2_v3": True, "ogsq_a1m2_v4": False, "ogsq_a1_v1": False, "ogbb0_a1_v1": True, "ogbb16_a1_v1": False}
 # False = bands or a colour cast: fhband v1 every 30 rows (measured in the clip of 2026-11-26), ogbb0 "faint interlaced-looking lines" in live view
 # (2026-11-30), v2 every 4 rows with a strong blue cast, fhband v3 every 30 rows
 CLEAN = {"fhband_a1m2_v1": False, "ogbb0_a1_v1": False, "fhband_a1m2_v2": False, "ogsq_a1m2_v2": False, "fhband_a1m2_v3": False}
 MAPS, MAP_WORDS, MAP_ROW, MAP_PERIOD = (0x948, 0x94C, 0x950), 0x958, 0x95E, 60           # the autofocus pixels' rows; the period in physical rows
 RECORD, RULE_FIELDS = 0xBB8, 268                        # a picture record's length; its pair's fields that follow a row count in all six stock settings
-OTHER_FAULT = {"ogm2_a1m2_v2"}                          # restarted although no stage waits for a missing row: the mode swap has another fault
+OTHER_FAULT = {"ogm2_a1m2_v2", "ogsq_a1m2_v4"}          # restarted although no stage waits for a missing row: the mode swap has another fault, v4's is not known
+FULL_HEIGHT = {0x5000: 6, 0x5020: 3, 0xA000: 1}         # Sony's modes that read the whole height: physical rows per row sent
+SONY_ROWS = (82, 5889)                                  # the first and the last physical row any of them sends (check_stock)
+MARGIN_FIELDS = (0x036, 0x05A, 0x072, 0x0BA, 0x0D2, 0x0EA, 0x10A, 0x122)                 # of each half: the margin above the picture that v2, v3 and v5 leave at the stock 8
 
 
 class Image:
@@ -152,6 +160,11 @@ def check_stock(G):
                 assert gap.setdefault(w["mode"], first - a) == first - a, (hex(m), first, a)
                 starts.setdefault(w["mode"], set()).add(a)
     assert all(a % STEP == PHASE[k] for k, v in starts.items() for a in v) and set(starts) == set(PHASE), starts
+    sent = []
+    for m, b in FULL_HEIGHT.items():
+        s0, first = im.row(G.S0, ids.index(m)), im.row(G.LC, ids.index(m))[4]
+        sent += [first - b * s0[11], first - b * s0[11] + b * sum(s0[11:16]) - 1]
+    assert (min(sent), max(sent)) == SONY_ROWS, sent
     for a, code in MAGNIFIER[G.BUILD]:
         assert im.rd(a, len(code) // 2).hex() == code, hex(a)
     k4 = im.window(G.MCOL)
@@ -323,17 +336,35 @@ def picture_faults(r):
     return out
 
 
-def require(G, sites, modes, label="", old=False, raw_pair=True):
+def outside(r):
+    """Where the picture window leaves the rows that Sony's own full-height modes read (nobody has shown that this is a fault)."""
+    w = r["window"]
+    if not w["on"]:
+        return []
+    last = w["A"] + 2 * 4 * w["B"] - 1                                                      # 4 B rows of 2 physical ones: rows sent + 2
+    return [f"the picture window covers physical rows {w['A']} to {last}, Sony's own modes {SONY_ROWS[0]} to {SONY_ROWS[1]}"] if w["A"] < SONY_ROWS[0] or last > SONY_ROWS[1] else []
+
+
+def only_stock_margin(G, left):
+    """True if the leftover fields are just the 16 (or, in the RAW pair, those of them it uses) for the margin above the picture, at the stock 8."""
+    return bool(left) and all(o in MARGIN_FIELDS and v == 8 for _, o, v, _ in left)
+
+
+def require(G, sites, modes, label="", old=False, raw_pair=True, stock_margin=False, inside=False):
     """For the builders, in every one of the modes: no stage may wait for a row the sensor does not send; the picture window starts on the sensor's 8-row
     step; the picture lies where its record places it on the maps of the autofocus pixels; no record field keeps another frame's row count; and the pair
     for RAW output over HDMI keeps its empty fields (raw_pair=False: not asked, for the mode swap, which fills them all). old = a design of 2026-12-24 or
-    12-25, rebuilt as it was (only the first of these). Returns one mode's rows."""
+    12-25, rebuilt as it was (only the first of these). stock_margin = v5, which keeps the stock margin in the 16 fields v2 kept it in, and there only.
+    inside = the window must lie in the rows Sony's own modes read. Returns one mode's rows."""
     r = None
     for m in modes:
         r = rows_of(G, sites, m)
         assert not faults(r), (label, hex(m), faults(r))
         assert old or not picture_faults(r), (label, hex(m), picture_faults(r))
-        assert old or not leftovers(G, sites, m), (label, hex(m), [(h, hex(o), v, want) for h, o, v, want in leftovers(G, sites, m)])
+        left = leftovers(G, sites, m)
+        assert old or not left or (stock_margin and only_stock_margin(G, left)), (label, hex(m), [(h, hex(o), v, want) for h, o, v, want in left])
+        assert not stock_margin or (m not in G.USES["A"]) or len(left) == 2 * len(MARGIN_FIELDS), (label, hex(m), len(left))
+        assert not inside or not outside(r), (label, hex(m), outside(r))
     assert old or not raw_pair or not filled(G, sites), (label, "the RAW pair's empty fields", [(h, hex(o), v) for h, o, v in filled(G, sites)][:12])
     return r
 
@@ -358,8 +389,11 @@ def main():
             agree = "" if seen is None else "   | camera: " + ("ran" if seen else "restarted") + ("" if clean is None else ", clean picture" if clean else ", bands or a colour cast")
             agree += "" if seen is None else " (another fault than missing rows)" if f.stem in OTHER_FAULT else " = as the rules say" if good else "  !! THE RULES SAY OTHERWISE"
             ok &= good
+            blue = blue + outside(r)
+            left_text = [] if not left else ["%d margin fields kept at the stock 8 on purpose, as in v2" % len(left)] if f.stem.endswith("_v5") and only_stock_margin(G, left) else \
+                        ["%d record fields with another frame's row count" % len(left)]
             print("   %-20s sent %4d  picture stage %4d  autofocus stage %4d  -> %s%s"
-                  % (f.stem, r["sent"], r["picture_stage_waits_for"], r["autofocus_stage_waits_for"], "; ".join(bad + blue + (["%d record fields with another frame's row count" % len(left)] if left else [])
+                  % (f.stem, r["sent"], r["picture_stage_waits_for"], r["autofocus_stage_waits_for"], "; ".join(bad + blue + left_text
                                                                                                              + (["%d empty RAW fields filled" % len(full)] if full else [])) or "right", agree))
     print("every camera result agrees with the rules" if ok else "!! A CAMERA RESULT DISAGREES WITH THE RULES")
     return 0 if ok else 1

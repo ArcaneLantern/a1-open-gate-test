@@ -4,10 +4,10 @@ rem Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
 rem Part of the A1 open gate test kit, https://github.com/ArcaneLantern/a1-open-gate-test; terms and credits in NOTICE.
 rem For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
 rem never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
-set "VERSION=0.11"
+set "VERSION=0.12"
 title A1 open gate window - kit %VERSION%
 echo ==== A1 open gate window, kit %VERSION% ====
-echo A1 open gate test kit %VERSION% (build f3466584ec7ac7f25ed164389952c6af) - Copyright (C) 2026 Arcane Lantern, https://github.com/ArcaneLantern
+echo A1 open gate test kit %VERSION% (build f6966660a006da9b42f990d3607f6b32) - Copyright (C) 2026 Arcane Lantern, https://github.com/ArcaneLantern
 echo GPL-3.0-only with additional terms (see NOTICE). No warranty: patching a camera is at your own risk.
 rem The desktop window of this kit: the launchers' applies with buttons and boxes (desktop\README.md). Run setup.cmd first.
 cd /d "%~dp0"

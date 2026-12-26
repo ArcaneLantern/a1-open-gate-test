@@ -17,7 +17,8 @@ whole page, direction 0, into the allocated buffer is accepted). Cases, for both
   real-rows    the real-rows alternative (R5) in place of L5                        -> table/matrix TARGET, the four picture records OTHER
   test7        test 7 applied (P16: the picture window moved, nothing else)         -> its start and row count OTHER, verdict NOT READY
   older-kit    the full apply of an older kit (the v1 sensor design)                -> its other bytes OTHER, verdict NOT READY
-  last-kit     the full apply of kit 0.10 (the v3 sensor design)                   -> only its records' bytes OTHER, verdict NOT READY
+  last-kit     the full apply of kit 0.11 (the v4 sensor design)                   -> its start row, margins and records OTHER, verdict NOT READY
+  first-kit    the full apply of kit 0.8  (the v2 sensor design)                   -> its start row and records OTHER, verdict NOT READY
   a1m2         the A1 II (ILCE-1M2) 4.00 files and coprocessor image (same sensor)  -> identity DIFFERS, verdict NOT READY
   fx30         the FX30 6.01 files and coprocessor image                            -> identity DIFFERS, verdict NOT READY
   fx2          the FX2 1.01 files and coprocessor image                             -> identity DIFFERS, verdict NOT READY
@@ -134,7 +135,7 @@ def ulog_blob(header_ok=True):
     return bytes(blob)
 
 
-def model(build="a1_400", applied=False, screen=True, reserve=True, exists=False, enc="ogfile2560_hs_s_a1_v2", system="ntsc", sensor="ogsq_a1_v4",
+def model(build="a1_400", applied=False, screen=True, reserve=True, exists=False, enc="ogfile2560_hs_s_a1_v2", system="ntsc", sensor="ogsq_a1_v5",
           logs=True, log_header_ok=True, words=None):
     cp = bytearray(ex(build, "nflasha8/cpapp-b.bin"))
     av = bytearray(ex(build, "nflasha3/av-cam.bin"))
@@ -258,10 +259,11 @@ def main():
                                ("applied", {"applied": True}, ("VERDICT READY", "TARGET")),
                                ("no-screen", {"applied": True, "screen": False}, ("VERDICT READY", "TARGET")),
                                ("no-meta", {"applied": True, "enc": "ogfile2560_hs_s_a1_v1"}, ("VERDICT READY", "TARGET")),
-                               ("real-rows", {"applied": True, "sensor": "ogh2880_a1_v4"}, ("TARGET",)),
+                               ("real-rows", {"applied": True, "sensor": "ogh2880_a1_v5"}, ("TARGET",)),
                                ("test7", {"words": "fhband_a1_v4"}, ("VERDICT NOT READY",)),
                                ("older-kit", {"applied": True, "sensor": "ogsq_a1_v1"}, ("VERDICT NOT READY",)),
-                               ("last-kit", {"applied": True, "sensor": "ogsq_a1_v3"}, ("VERDICT NOT READY",)),
+                               ("last-kit", {"applied": True, "sensor": "ogsq_a1_v4"}, ("VERDICT NOT READY",)),
+                               ("first-kit", {"applied": True, "sensor": "ogsq_a1_v2"}, ("VERDICT NOT READY",)),
                                ("a1m2", {"build": "a1m2_400"}, ("VERDICT NOT READY", "DIFFERS from the 4.00 update")),
                                ("fx30", {"build": "fx30_601"}, ("VERDICT NOT READY", "DIFFERS from the 4.00 update")),
                                ("fx2", {"build": "fx2_101"}, ("VERDICT NOT READY", "DIFFERS from the 4.00 update")),
@@ -310,15 +312,16 @@ def main():
                     tm = [ln for ln in text.split("\n") if ln.startswith(("site crop", "site window", "site pdaf", "site lc ", "site readout", "site geometry", "site matrix_"))]
                     if len(sn) != 4 or not all("OTHER" in ln for ln in sn) or len(tm) != 14 or not all(ln.endswith("  TARGET") for ln in tm):
                         problems.append("real-rows sensor sites: %s" % (sn + tm))
-                if case in ("test7", "older-kit", "last-kit"):      # what this kit's check says about a camera that is not in one of its own two states
+                if case in ("test7", "older-kit", "last-kit", "first-kit"):      # what this kit's check says about a camera that is not in one of its own two states
                     st = {ln.split(" ")[1]: ln.split("  ", 1)[1] for ln in text.split("\n") if ln.startswith(("site matrix_", "site window", "site record_", "site readout"))}
                     want7 = {"matrix_win_on": "TARGET", "matrix_win_start_lo": "OTHER", "matrix_win_start_hi": "STOCK", "matrix_win_rows_hi": "TARGET",
                              "matrix_win_rows_lo": "OTHER", "matrix_start": "STOCK", "matrix_half": "STOCK", "matrix_r90": "STOCK", "window": "STOCK"}
                     want_old = {"matrix_win_on": "STOCK", "matrix_win_rows_lo": "STOCK", "matrix_start": "TARGET", "matrix_half": "TARGET", "matrix_r90": "TARGET",
                                 "window": "OTHER", "readout": "OTHER", "record_8c0_left": "OTHER"}
-                    want_last = {"matrix_win_on": "TARGET", "matrix_win_start_lo": "TARGET", "matrix_win_rows_lo": "TARGET", "matrix_half": "TARGET",
-                                 "window": "TARGET", "readout": "TARGET", "record_8c0_left": "OTHER", "record_8c0_right": "OTHER"}
-                    for k, v in {"test7": want7, "older-kit": want_old, "last-kit": want_last}[case].items():
+                    want_last = {"matrix_win_on": "TARGET", "matrix_win_start_lo": "OTHER", "matrix_win_rows_lo": "TARGET", "matrix_half": "TARGET",
+                                 "window": "OTHER", "readout": "TARGET", "record_8c0_left": "OTHER", "record_8c0_right": "OTHER"}
+                    want_first = {**want_last, "window": "TARGET"}
+                    for k, v in {"test7": want7, "older-kit": want_old, "last-kit": want_last, "first-kit": want_first}[case].items():
                         if st.get(k) != v:
                             problems.append("%s reads %s, not %s" % (k, st.get(k), v))
                 if case in ("stock", "applied"):           # the sensor design's eighteen sites are hard

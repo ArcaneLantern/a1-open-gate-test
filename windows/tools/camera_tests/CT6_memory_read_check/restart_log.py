@@ -185,7 +185,7 @@ def describe(v, camera):
             lines.append("  (the camera was switched off and on after they were applied: the power switch did not remove them)")
     elif s == "restarted":
         b = boots[v["restart"]]
-        when = "at about %s, %d seconds after they were written" % (clock(b), max(0, b["start"] - utc(v["written_utc"]))) if b["exact"] else "at %s" % clock(b)
+        when = "at about %s, %d seconds after the USB session that wrote them began" % (clock(b), max(0, b["start"] - utc(v["written_utc"]))) if b["exact"] else "at %s" % clock(b)
         lines = ["!! THE CAMERA RESTARTED BY ITSELF after the steps were applied: %s." % when,
                  "!!   A restart returns the %s to stock, so this dump shows the stock state. It takes about 3 seconds and is easy to miss." % camera]
         lines += ["  kernel log: " + x for x in b["reason"]] + ["  " + x for x in v["exception"]]
@@ -245,7 +245,7 @@ def selftest():
     r = v(_log("battery", 100, 160), w(-60), True)
     check(r["state"] == "in place" and "none" in describe(r, "A1")[0], "steps still in memory after a cold boot: no restart")
     r = v(_log("battery", 100, "restart", 30), w(-50))         # written 20 s before the restart, the dump 30 s after it
-    check(r["state"] == "restarted" and r["restart"] == 1 and "20 seconds after" in describe(r, "A1")[0] and "REMOTE Exception" in describe(r, "A1")[2],
+    check(r["state"] == "restarted" and r["restart"] == 1 and "20 seconds after the USB session" in describe(r, "A1")[0] and "REMOTE Exception" in describe(r, "A1")[2],
           "a restart after the steps is found, with its time and its reason")
     r = v(_log("battery", 100, "restart", 30, "switch", 40, 47), w(-7, 1, 3), True)
     check(r["state"] == "in place" and r["older_restarts"] == [1] and "earlier run" in describe(r, "A1")[1],

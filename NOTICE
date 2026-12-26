@@ -80,10 +80,11 @@ additional terms above cover Arcane Lantern's material. Thank you to:
   patrickronaghi          the tripod comparison on an A1 II which showed
                           that the picture had not moved (A1 II kit,
                           issue 2)
-  jacky5ting-ops          running test 7, the open gate and test 6 of kit 5.0
-                          and test 7 of kit 5.2 on an A1 II, measuring the
-                          bands in the clips, and
-                          finding the fault in the dump's register check
+  jacky5ting-ops          running test 7, the open gate and test 6 of kit
+                          5.0, test 7 of kit 5.2 and the open gate of kit
+                          5.3 on an A1 II, measuring the bands in the clips,
+                          and finding two faults in the report: the dump's
+                          register check and the time given for a restart
                           (A1 II kit, issue 4)
   Maximapple              keeping the device serial number out of the
                           session log (pull request 1); comparing the
@@ -91,7 +92,10 @@ additional terms above cover Arcane Lantern's material. Thank you to:
                           naming the picture window's start row as the likely
                           cause of the bands of the A1 II's kit 5.0, and the
                           table rows that test 7 leaves at stock as a likely
-                          cause of those of its kit 5.2 (A1 II kit, issue 4)
+                          cause of those of its kit 5.2; what the camera's
+                          logs do not record, and how to tell a restart in
+                          live view from one in a recording (A1 II kit,
+                          issue 4)
   jeromykovatana          the reading of the camera's own stop in
                           CAM_VD_SEQUENCE that dump_info names
                           (zve10ii-open-gate-test issues 3, 4 and 6)

@@ -47,7 +47,7 @@ import build_og_a1m2 as M2  # noqa: E402
 
 STOCK_ROWS = (2, 8, 2430, 8, 2)                         # stream-0 [11] .. [15] of the 4K modes
 BAND_START, UP = 527, 120                               # the 4K modes' own fixed band starts there (a1_rows.check_stock); v4 moves the picture up by 120 rows
-START, ROWS4 = {2: 83, 3: 79, 4: BAND_START - 2 * UP}[VER], (sum(STOCK_ROWS) + 2) // 4      # v3: the full-height designs' own start; the stock row count
+START, ROWS4 = {2: 83, 3: 79, 4: BAND_START - 2 * UP}[VER], (sum(STOCK_ROWS) + 2) // 4      # v3: the start of the full-height designs of that day; the stock row count
 # the build id is printed by the kit's library, compared by its runner
 BODIES = ((A1, f"fhband_a1_v{VER}", "ILCE-1 (A1), firmware 4.00", "A1",
            {2: "cd02b02f599e9b6ff5e94c16bd30fbfc", 3: "8c2c983cff3b9a97135b9e7ff8e64dda", 4: "063d87d3f859ca23b05d8a6434b68782"}[VER]),
@@ -56,7 +56,7 @@ BODIES = ((A1, f"fhband_a1_v{VER}", "ILCE-1 (A1), firmware 4.00", "A1",
 
 
 def build(G, name, camera, short, build_id):
-    assert ROWS4 == 613 and (V2 or V3 and START == G.WIN_A == 79 or START == 287)
+    assert ROWS4 == 613 and (V2 or V3 and START == 79 or START == 287)
     idx, _, mrows = G.check_sensor_facts()
     assert tuple(G.row(G.S0, idx[0])[11:16]) == STOCK_ROWS
     _, shadow = G.matrix_rows()

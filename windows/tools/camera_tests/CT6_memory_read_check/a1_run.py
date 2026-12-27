@@ -37,8 +37,17 @@ Kit 0.11 (2026-12-26): the picture records of the full open gate are put right i
 Kit 0.12 (2026-12-26): the full open gate is kit 0.8's again, with only its start row moved, from 83 to 87. The same values recorded on an A1 II (its kit
 5.0), and those of kit 0.11 restarted that camera (its kit 5.3; THE VERSION THAT RECORDED, below). The restart check now says that its seconds count from
 the start of the USB session.
+
+Kit 0.13 (2026-12-27): "in place" takes every place that the read-out covers, each step compared with its own design (what_it_says.steps_held). Until
+kit 0.12 one place on the camera core was enough (found by Maximapple, asked for by jacky5ting-ops, issue 4 of the A1 II kit's repository). No step
+changed: the open gate is kit 0.12's, byte for byte. The same values recorded clean clips on an A1 II (its kit 5.4).
+
+The same kit names the APS-C / Super 35 crop (crop_words): the open gate is for the full frame only, and the first A1 that recorded a 3840x2560 file had the
+crop on (mode 0x8c1). The report said only "not in a 4K movie mode". It also reads the camera core's own message log where an A1 has it
+(core_log), instead of calling it NOT AS EXPECTED.
 """
 import argparse
+import functools
 import json
 import platform
 import re
@@ -133,9 +142,19 @@ WRITE_STEPS = {
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
 # This body's facts for WHAT THIS SAYS, the last lines of a check and a dump (what_it_says.py). The camera's own stop ("FW: S-Ele Refresh ng force
 # exception") is the function at 0x42b134 of this firmware's cpapp-b.bin; the crash records that testers' cameras kept hold the same addresses.
+# What each step writes: its design file (tools/modding/designs), which the last lines compare the camera with, place by place; its name there; and
+# what record_state() calls the stored records that it leaves.
+DESIGNS = {"P16": "fhband_a1_v4", "L5": "ogsq_a1_v5", "R5": "ogh2880_a1_v5", "T5": "ogbb_a1_v5", "L16": "outsz2560_a1_v1",
+           "L19": "ogfile2560_hs_s_a1_v2", "N19": "ogfile2560_hs_s_a1_v1", "S16": "lcdratio32_a1_v1", "W16": "lcdfill_a1_v1"}
+STEP_NAMES = {"P16": "picture window of test 7", "L5": "sensor side", "R5": "sensor side, real rows", "T5": "sensor side of test 5",
+              "L16": "output size", "L19": "encoder side", "N19": "encoder side without the header heights", "S16": "screen and viewfinder", "W16": "3:2 rear screen"}
+STEP_RECORDS = {"L5": "applied", "R5": "applied real rows / test 5", "T5": "applied real rows / test 5"}
+OPEN_GATE_PARTS = {"sensor side": ("L5", "R5"), "output size": ("L16",), "encoder side": ("L19", "N19")}
 SAYS = what_it_says.camera(
-    WRITE_STEPS, elsewhere=("I19", "I20", "C19", "C20"), elsewhere_words="XAVC S-I and the C3 preview", others=("R5", "T5", "P16"),
-    switch_clears_log=True, own_stop=(0x42b1ba, 0x42b1ad), own_stop_from=0x42b39f, frames="r10", stamp=4)
+    WRITE_STEPS, designs=lambda step: kit_design(DESIGNS[step]), names=STEP_NAMES, parts=OPEN_GATE_PARTS, records=STEP_RECORDS,
+    elsewhere=("I19", "I20", "C19", "C20"), elsewhere_words="XAVC S-I and the C3 preview", others=("R5", "T5", "P16"),
+    switch_clears_log=True, own_stop=(0x42b1ba, 0x42b1ad), own_stop_from=0x42b39f, frames="r10", stamp=4,
+    preview=lambda: preview_words(), preview_steps=("S16", "W16"))
 LEVELS.update({k: {"L": 200, "S": 300, "C": 400, "N": 500, "I": 700, "R": 800, "W": 900, "T": 1100, "P": 1200}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 # The sensor steps' libraries print the build id of their design; a step whose library prints another one does not count as done.
 STEP_BUILD = {"L5": "6c2685449da33981b50a127941d4cd51", "R5": "d6643e155754303282cb3d6781ee162b", "T5": "dae5995b1417a1423377a6c87ce8aea3",
@@ -143,6 +162,11 @@ STEP_BUILD = {"L5": "6c2685449da33981b50a127941d4cd51", "R5": "d6643e15575430328
 STEP_BUILD.update({"L6": STEP_BUILD["L5"], "R6": STEP_BUILD["R5"], "T6": STEP_BUILD["T5"], "P17": STEP_BUILD["P16"]})
 WHICH = "check"
 DESIGN_MODES = ("0x820", "0x2820", "0x8c0", "0x28c0")
+# The APS-C / Super 35 crop, by the columns of the register matrix: its movie modes (5: 4K at 24p, 25p and 30p; 6 and 7: HD) and its stills live view
+# (11, 12). The open gate changes column 2 only, the full-frame 4K modes. In the crop the sensor keeps its own 5760x3240 window, while the output size and
+# the encoder still make 3840x2560 of it: the normal 16:9 picture, stretched (seen on an A1 on 27 December 2026, mode 0x8c1).
+CROP_COLUMNS = {5: "movie", 6: "movie", 7: "movie", 11: "stills", 12: "stills"}
+CROP_MENU = "MENU > Shooting > Image Quality > APS-C S35 Shooting"
 
 def write_result(data):
     """The facts of a write step's result (the A7 IV helper's report format)."""
@@ -175,6 +199,35 @@ def reference():
 
 def expected():
     return json.loads((S3 / "a1_expected.json").read_text(encoding="utf8"))
+
+
+@functools.lru_cache(maxsize=None)
+def kit_design(name):
+    """A design file of this kit (modding/designs beside the tools, as published), or None when it is not there. Read once; not to be changed."""
+    try:
+        return json.loads((HERE.parents[1] / "modding" / "designs" / (name + ".json")).read_text(encoding="utf8"))
+    except (OSError, ValueError):
+        return None
+
+
+@functools.lru_cache(maxsize=None)
+def preview_words():
+    """What the C3 routine (C19) writes in each state of the preview, {state: {address: bytes}}, from its design file: the 3:2 panel's fit word (line A), the
+    picture ratio (line B, two words) and the frame rectangles (two words each). Empty when the file is not there."""
+    d = kit_design("lcdcycle_a1_v1")
+    if not d:
+        return {}
+    first, fr, out = {x["name"]: int(x["first_site_word"], 16) for x in d["lines"]}, d["frame_rectangles"], {}
+    word = lambda x: struct.pack("<I", int(x, 16))
+    for state, s in d["states"].items():
+        if "stock" in state:                                  # listed there for comparison; the routine never goes back to it
+            continue
+        words = {first["A"]: word(s["fit_word_3x2_panel"]), first["B"]: word(s["constants"][0]), first["B"] + 4: word(s["constants"][1])}
+        for at, row in zip(fr["entries"], fr["rows"]):        # row 1: a 3:2 rear panel; rows 0 and 2: a 4:3 rear panel and the viewfinder
+            x, y, w, h = s["frame_rectangle_3x2_panel" if row == 1 else "frame_rectangle"]
+            words[int(at, 16)], words[int(at, 16) + 4] = struct.pack("<2H", x, y), struct.pack("<2H", w, h)
+        out[state] = words
+    return out
 
 
 # ------------------------------------------------------------ reading a result
@@ -216,17 +269,22 @@ def log_lines(logs, limit=40):
     return out
 
 
-# The restart check is restart_log.py. What this runner adds: the sessions saved on this computer, whether the steps are still in the camera's
-# memory, and the coprocessor's own record of its last exception, which survives a restart but has no time (detail, never a verdict).
+# The restart check is restart_log.py. What this runner adds: the sessions saved on this computer, whether any value of a step is still in the
+# camera's memory, and the coprocessor's own record of its last exception, which survives a restart but has no time (detail, never a verdict).
 CRASH_SITES = {0x42B1BA: "the firmware's own 'S-Ele Refresh ng force exception' (0x42b134): the image stage waited for a frame's rows "
                          "that never came, 11 times (counter 0x14cb508)"}
 FILLED_BY_CAMERA = ("stored_record_", "outsize")          # the camera writes these places itself: they do not show whether a step is in place
 
 
-def in_place(f):
-    """Whether this dump or check finds steps of this kit in the coprocessor's memory (None: the sites were not read)."""
-    sites = [s for s in f.get("coprocessor_sites") or [] if not s["name"].startswith(FILLED_BY_CAMERA)]
-    return any(s["state"] not in ("STOCK", "NOT READ") for s in sites) if sites else None
+def any_left(f, steps=()):
+    """Whether this dump or check finds any value of this kit on the camera core (None: its places were not read). One is enough to show that the camera
+    core has not started again since: a restart, a switch-off or a sleep puts all of it back. It does not show that a step is there in full: what_it_says
+    tells that, from every place. steps: what was applied. If that is more on the camera core than the screen, the screen's places do not count: the C3
+    routine writes them too, and on this body also after a sleep has put them back to stock."""
+    more = any(k in WRITE_STEPS and k not in SAYS.preview_steps + SAYS.elsewhere and not k.endswith("19") for k in steps)
+    by_c3 = set().union(*preview_words().values()) if more else ()
+    read = [s for s in f.get("coprocessor_sites") or [] if not s["name"].startswith(FILLED_BY_CAMERA) and s["state"] != "NOT READ" and int(s["address"], 16) not in by_c3]
+    return any(s["state"] != "STOCK" for s in read) if read else None
 
 
 def exception_lines(pages):
@@ -262,7 +320,8 @@ def saved_sessions():
 def restart_verdict(read_utc, f, logs, pages):
     """restart_log.verdict() for a read-only session of this kit started at read_utc."""
     before = [(stamp, res) for stamp, res in saved_sessions() if stamp < read_utc]
-    return restart_log.verdict(logs.get("klog", b""), read_utc, restart_log.last_write(before), in_place(f), exception_lines(pages))
+    write = restart_log.last_write(before)
+    return restart_log.verdict(logs.get("klog", b""), read_utc, write, any_left(f, (write or {}).get("steps", ())), exception_lines(pages))
 
 
 def since_then(f):
@@ -270,10 +329,42 @@ def since_then(f):
     camera core's log says alone. None if it cannot tell: what_it_says then goes by that log."""
     r, crashed = f.get("restart") or {}, bool(((f.get("decoded") or {}).get("kept_log") or {}).get("crash_records"))
     return {"restarted": [what_it_says.THEN_AND_NOW, "  IT RESTARTED BY ITSELF (when: see the top of this report)" + (
-                ": see the crash record below." if crashed else ". It was switched off and on after that, which clears the crash record." if r.get("switched_since") else ".")],
-            "switched off": [what_it_says.THEN_AND_NOW, "  It was switched off and on after that run. The main processor's log shows no restart by itself since then."],
+                ": see the crash record below." if crashed else ". It was switched off and on, or went to sleep, after that, which clears the crash record." if r.get("switched_since") else ".")],
+            "switched off": [what_it_says.THEN_AND_NOW, "  It was switched off, or went to sleep by itself (power saving), after that run. The main processor's log shows no restart since then."],
             "battery out": [what_it_says.THEN_AND_NOW, "  The battery was out after that run, which clears both logs. If it had restarted by itself before that, the crash record is gone."],
             "gone": ["  They are gone, although the main processor's log shows no new start of the camera since: were they put back from another computer or a phone?"]}.get(r.get("state"))
+
+
+def core_log(logs):
+    """The camera core's own message log, from the two areas that a dump copies: [[seconds, text], ...], or None if it is not there. The helper looks for
+    the log's header where the firmware's settings (ulogio.bin) put it and prints NOT AS EXPECTED: the log begins a little further on, inside the copied area, behind
+    a header of its own (48 bytes: "RBUF", the start, the size, the free bytes, the read and the write position). What lies behind the write position
+    is old. In the 25 saved dumps of testers' A1s it holds only the core's starts and stops: one start, and one stop and one start more for every
+    sleep or use of the power switch that the main processor's log shows since the camera's last start."""
+    for name in ("camlog_first", "camlog_last"):
+        blob = logs.get(name) or b""
+        at = blob.find(b"RBUF")
+        if at < 0 or at + 48 > len(blob):
+            continue
+        start, _, _, _, write = struct.unpack_from("<5I", blob, at + 4)
+        o, end, out = at + 48, at + 48 + write - start, []
+        while o + 16 <= min(end, len(blob)):
+            n, _, _, us = struct.unpack_from("<IHHQ", blob, o)
+            out.append([round(us / 1e6, 3), blob[o + 16:o + 16 + n].decode("ascii", "replace")])
+            o += 16 + n
+        return out
+    return None
+
+
+def core_log_words(f):
+    """That log in one line, instead of the helper's header lines (they stay in the saved result)."""
+    log = f.get("core_log")
+    if log is None:
+        return ["the camera core's own message log was not found in the copied memory (no fault: nothing in this report needs it)"]
+    stops, rest = sum(t.endswith("MP Liro Stop") for _, t in log), [t for _, t in log if "MP Liro " not in t]
+    return ["the camera core's own message log: it has %s since the camera's last start%s" % (
+        "not stopped" if not stops else "stopped and started again %s (a sleep or the power switch)" % ("once" if stops == 1 else "%d times" % stops),
+        "; other messages: " + " | ".join(rest[-6:]) if rest else "")]
 
 
 def check_result(data):
@@ -300,6 +391,8 @@ def check_result(data):
         m = re.match(r"other (\S+) ([0-9a-f]+)$", ln)
         if m:
             other[m.group(1)] = bytes.fromhex(m.group(2))
+    listed = {s["name"] for s in sites}                      # no list at all if the helper got no buffer, only its start if the result was cut off: not read either
+    sites += [{"name": x["name"], "address": x["address"], "length": int(x["length"]), "shown": None, "state": "NOT READ"} for x in expected()["cp_sites"] if x["name"] not in listed]
     s3 = {"header": head, "verdict": verdict, "ready": verdict.startswith("VERDICT READY"),
           "identity_same": count(r"SAME as the 4\.00 update$"), "identity_differs": count(r"DIFFERS from the 4\.00 update$"),
           "coprocessor_sites": sites, "libmpr_sites": [ln for ln in lines if ln.startswith("lm ")],
@@ -307,6 +400,7 @@ def check_result(data):
           "avcam_guards": [ln for ln in lines if ln.startswith("guard ")], "problem_lines": [ln for ln in lines if ln.startswith("!!")],
           "pages": len(pages)}
     s3["stored_records"] = stored_record_states(sites, other)
+    s3["steps_held"], s3["loose_places"] = what_it_says.steps_held(s3, other, SAYS)
     cmd = re.search(r"== file /proc/cmdline\n(.*?)\n== end", text, re.S)
     ver = re.search(r"== file /proc/version\n(.*?)\n== end", text, re.S)
     s3["kernel_command_line"], s3["kernel_version"] = (cmd.group(1).strip() if cmd else None), (ver.group(1).strip() if ver else None)
@@ -314,6 +408,7 @@ def check_result(data):
         s3["decoded"] = decode_pages(pages)
     s3["logs"] = {k: len(v) for k, v in logs.items()}
     s3["log_headers"] = [ln for ln in lines if ln.startswith("camlog ")]
+    s3["core_log"] = core_log(logs)
     s3["log_lines"] = log_lines(logs)
     import hashlib
     return {"bytes": len(raw_bytes), "sha256": hashlib.sha256(raw_bytes).hexdigest(), "header_ok": head.startswith("a1read ") and "ILCE-1 4.00" in head,
@@ -447,7 +542,7 @@ def decode_pages(pages):
             live = [got[width * i + 4:width * (i + 1)] for i in range(len(rows))]
     # The sensor register shadow (what the camera sent last) against each column of that matrix. Kit 0.10 compares it with the matrix in the camera's
     # memory, if that is the file's everywhere but in those eight cells, else with the file's. The kits before it always took the file's: with the
-    # full open gate applied, column 1 (the APS-C modes, whose window is on as well) then came out ahead of column 2 by 81 to 79 of 100, and the
+    # full open gate applied, column 1 (modes 0x7e0 and 0x7e2, a 1.125x crop at 60p and 30p, whose window is on as well) then came out ahead of column 2 by 81 to 79 of 100, and the
     # window registers "as last sent" were missing (issue 4 of the A1 II kit's repository). The score against the file's matrix is kept beside it.
     shadow = [mem(a, 1) for a, _ in rows]
     if None not in shadow:
@@ -519,7 +614,7 @@ def decode_pages(pages):
     fit = mem(0x1E5754, 4)
     if fit is not None:
         v = struct.unpack_from("<I", fit)[0]
-        disp["fit_16x9_on_3x2_panel"] = {"word": v, "state": {3: "letterbox (stock)", 0: "fill (W16 applied)"}.get(v, "other")}
+        disp["fit_16x9_on_3x2_panel"] = {"word": v, "state": {3: "letterbox (stock)", 0: "fill (the C3 preview at 3:2, or W16)"}.get(v, "other")}
     rc = mem(0x1E5A70, 8)
     if rc is not None:
         disp["c3_ratio_constants"] = picture_ratio(rc)
@@ -631,13 +726,31 @@ def selftest(lib):
                   and any("CamCore: AIF0 out[3840x2560] > memsize[3840x2462]" in ln for ln in f.get("log_lines", []))
                   and f["log_lines"][0].startswith("camlog_first: "),
                   "dump (kit v3): the kernel log and the camera core's two log areas are cut out by their byte counts, the CamCore lines found")
-            check(in_place(f) is False, "dump: no step of this kit is found in the stock camera's memory")
+            check(any_left(f) is False and not what_it_says.found(f["steps_held"]), "dump: no step of this kit is found in the stock camera's memory")
     for ok, what in restart_log.selftest():
         check(ok, what)
+    entry = lambda us, text: struct.pack("<IHHQ", len(text), 3, 3, us) + text
+    ring = lambda *e: bytes(1404) + b"RBUF" + struct.pack("<11I", 0x17266c, 0xa044, 0, 0x17266c, 0x17266c + len(b"".join(e)), *[0] * 6) + b"".join(e) + entry(10633000, b"[CAM_MP]: MP Liro Stop")
+    on, off = entry(2948000, b"[CAM_MP]: MP Liro Start"), entry(130149000, b"[CAM_MP]: MP Liro Stop") + entry(130149000, b"[CAM_MP]: MP Liro Stop end")
+    once, twice = core_log({"camlog_first": ring(on)}), core_log({"camlog_last": ring(on, off, on)})
+    check(once == [[2.948, "[CAM_MP]: MP Liro Start"]] and "not stopped" in core_log_words({"core_log": once})[0] and len(twice) == 4 and core_log({"camlog_first": b"none"}) is None
+          and "started again once" in core_log_words({"core_log": twice})[0] and "not found" in core_log_words({})[0],
+          "the camera core's own message log is read up to its write position: the starts and stops, a sleep among them")
+    seen_in = lambda mode, *sent: {"decoded": dict({"resize_view": {"mode": mode}}, **({"sensor_registers": {"closest_column": sent[0]}} if sent else {}))}
+    check([crop(seen_in(m)) for m in ("0x8c1", "0x821", "0xbc1", "0x5001")] == ["movie"] * 3 + ["stills"] and crop(seen_in("0x8c1", 5)) == "movie"
+          and not any(crop(seen_in(m)) for m in DESIGN_MODES + ("0x5000", "0x7e0", "0x7e2", "0x280", "0x11ef414", None)) and crop(seen_in("0x8c1", 2)) is None
+          and crop({}) is None and "movie mode 0x8c1" in crop_words(seen_in("0x8c1"))[0] and "CROP IS ON" in crop_words(seen_in("0x5001"))[0]
+          and CROP_MENU in crop_words(seen_in("0x8c1"))[2] and not crop_words(seen_in("0x8c0")),
+          "the APS-C / Super 35 crop is named, in Movie and in stills, and no other mode is taken for it")
     if WHICH not in WRITE_STEPS:                    # the last argument: what the registers and the stack hold where it does not matter
         if sim.how == "emulated":
             check(what_it_says.verdict(f, SAYS) == "stock", "normal run: WHAT THIS SAYS reads the stock camera as stock")
         done.extend(what_it_says.selftest(SAYS, "1e8ef8bdf922baf441eaf72ad1b0fb01"))
+        done.extend(what_it_says.body_selftest(SAYS, expected()["cp_sites"], lambda text: check_result(text.encode())["s3"]))
+        g = check_result(what_it_says.read_out(["L19"], SAYS, expected()["cp_sites"], words=preview_words()["3:2"]).encode())["s3"]
+        check(any_left(g, ["L5", "L16", "L19", "S16", "C19"]) is False and any_left(g, ["S16", "C19"]) is True and what_it_says.verdict(g, SAYS) == "mixed",
+              "after a sleep and a press of C3 the screen's places are no sign that the open gate has stayed in place")
+        check(all(kit_design(DESIGNS[k])["build_id"] == STEP_BUILD[k] for k in STEP_BUILD if k in DESIGNS), "the design files that the last lines compare with are those of the sensor steps in this kit (build ids)")
         since = lambda state, crashes=0, **more: "\n".join(since_then({"restart": dict(more, state=state), "decoded": {"kept_log": {"crash_records": [{}] * crashes}}}) or ())
         check("BY ITSELF (" in since("restarted", 1) and "crash record below" in since("restarted", 1) and "clears the crash record" in since("restarted", switched_since=True)
               and not any("BY ITSELF (" in since(x) for x in ("switched off", "battery out", "gone")) and "started again" not in since("gone") and since_then({}) is None
@@ -689,6 +802,27 @@ def view_plausible(rv):
             and 1920 <= rv["first_scaler"][0] <= 4332 and 1080 <= rv["first_scaler"][1] <= 3000)
 
 
+def crop(f):
+    """"movie" or "stills" if the camera was in its APS-C / Super 35 crop when this dump was made, else None: by the drive mode, unless the sensor's own
+    registers say another set-up (in every saved dump of both bodies the two agree)."""
+    ref, d = reference(), f.get("decoded") or {}
+    column = dict(zip(ref["mode_ids"], ref["column_map"])).get((d.get("resize_view") or {}).get("mode"))
+    sent = (d.get("sensor_registers") or {}).get("closest_column", column)
+    return CROP_COLUMNS.get(column) if sent == column else None
+
+
+def crop_words(f):
+    """What a dump says about the crop, if the camera was in it; else no lines."""
+    where = crop(f)
+    if not where:
+        return []
+    mode = f["decoded"]["resize_view"]["mode"]
+    return [("THE CAMERA WAS IN ITS APS-C / SUPER 35 CROP (movie mode %s)." if where == "movie" else "THE CAMERA'S APS-C / SUPER 35 CROP IS ON (stills live view, mode %s).") % mode,
+            "  The open gate is for the full frame only. With it applied, a 4K clip made in the crop is 3840x2560, but it shows the normal 16:9 picture,",
+            "  stretched: everything looks about 16%% narrower. Set %s to Off." % CROP_MENU,
+            "  (On Auto, an APS-C lens switches the crop on by itself.)"]
+
+
 def report(session, facts, which):
     f = facts["s3"]
     if which in WRITE_STEPS:
@@ -700,14 +834,15 @@ def report(session, facts, which):
         for ln in lines:
             session.say(ln)
         return
-    lines = ["A1 4.00 %s, %s" % (which, time.strftime("%Y-%m-%d %H:%M:%S")), f["header"], f["verdict"]]
+    lines, about = ["A1 4.00 %s, %s" % (which, time.strftime("%Y-%m-%d %H:%M:%S")), f["header"], f["verdict"]], []
     rl = restart_log.describe(f["restart"], "A1") if f.get("restart") else []
     if rl and since_then(f) and what_it_says.verdict(f, SAYS) == "encoder only":
         rl.append("  (that is the camera core; the encoder side still holds its steps: see WHAT THIS SAYS at the end)")
     lines += rl
     if f.get("logs") or f.get("log_headers"):           # kit v3 (dump): what the camera core and the kernel printed, first
         lines.append("logs copied: %s" % (", ".join("%s %d bytes" % kv for kv in f.get("logs", {}).items()) or "none"))
-        lines += ["  " + ln for ln in f.get("log_headers", [])]
+        about = core_log_words(f)
+        lines += ["  " + ln for ln in about]
         lines += (["log lines (CamCore / AIF / S-Ele / memsize ...), camera core first:"] + ["  " + ln for ln in f["log_lines"]]
                   if f.get("log_lines") else ["log lines: none with CamCore / AIF / S-Ele / memsize"])
     lines += ["identity: %d same, %d differ" % (f["identity_same"], f["identity_differs"]),
@@ -728,7 +863,8 @@ def report(session, facts, which):
         if mc:
             lines.append("sensor set-up of the 4K modes (register matrix column 2): %s -> %s" % (window_text(mc["cells"]), mc["state"].upper()))
         if sw:
-            lines.append("sensor registers as last sent: %s" % ("another mode's set-up (the camera was not in a 4K movie mode)" if sw["state"] == "another mode"
+            lines.append("sensor registers as last sent: %s" % ("the APS-C / Super 35 crop's set-up, which the open gate does not change" if crop(f)
+                                                               else "another mode's set-up (the camera was not in a 4K movie mode)" if sw["state"] == "another mode"
                                                                else "%s -> %s" % (window_text(sw["cells"]), sw["state"].upper())))
         zero = [m for m, v in d.get("stored_records", {}).items() if v["all_zero"]]
         same = [m for m, v in d.get("stored_records", {}).items() if not v["bytes_differing_from_emulation"]]
@@ -740,8 +876,8 @@ def report(session, facts, which):
             lines.append("movie size table: " + "; ".join("%dx%d id %#x" % tuple(r) for r in d["size_table"]))
         rv = d.get("resize_view")
         if rv and not view_plausible(rv):              # in stills (or any state but a 4K movie mode) these words are something else
-            lines.append("resize view 0x125108c: not in the 4K movie state (mode %s, first-scaler size %dx%d, output %dx%d): not judged"
-                         % (rv["mode"], *rv["first_scaler"], *rv["output"]))
+            lines.append("resize view 0x125108c: %s (mode %s, first-scaler size %dx%d, output %dx%d): not judged"
+                         % ("in the APS-C / Super 35 crop" if crop(f) else "not in the 4K movie state", rv["mode"], *rv["first_scaler"], *rv["output"]))
         elif rv:
             st = {s["name"]: s["state"] for s in f["coprocessor_sites"]}
             deliver = delivered(st.get("record_8c0_left", ""), (f.get("restart") or {}).get("steps", []))
@@ -770,10 +906,12 @@ def report(session, facts, which):
             if "c3_ratio_constants" in dp:
                 lines.append("  picture ratio on the screen (0x1e5a70, what S16 and C3 set): %s" % dp["c3_ratio_constants"])
             if "screen_words" in dp:
-                lines.append("  screen step words: %(stock)d stock, %(new)d applied, %(other)d other" % dp["screen_words"])
+                at = what_it_says.preview_state(f, SAYS)
+                lines.append("  screen step words: %(stock)d stock, %(new)d applied, %(other)d other" % dp["screen_words"] + (", the C3 preview at %s" % at if at else ""))
     words = what_it_says.block(session, f, SAYS, c.PRIVATE_ROOT, since=since_then(f))
+    words += ["  " + ln for ln in crop_words(f)] if words else []
     session.save_bytes("a1_report.txt", ("\n".join(lines + words) + "\n").encode())
-    for ln in lines[:8 + len(rl) + len(f.get("log_headers", [])) + len(f.get("log_lines", []))] + lines[-6:]:
+    for ln in lines[:8 + len(rl) + len(about) + len(f.get("log_lines", []))] + lines[-6:]:
         session.say(ln)
     return words                                    # main() prints them last, below the lines about the USB connection
 

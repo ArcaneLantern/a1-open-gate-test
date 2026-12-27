@@ -11,7 +11,8 @@ Why: the kernel log survives a restart and the power switch; only a pulled batte
 What the testers' logs show, on the A1 and on the A1 II:
   restart        "REMOTE Exception detected" (the coprocessor raised an exception) and "SMP: stopping secondary CPUs"; then "WARMBOOT" and
                  "klog: keep logging buffer", with the clock at about 2.7 seconds
-  power switch   "CPU3: shutdown"; then "Enabling non-boot CPUs ...", with the clock at about 0.1 seconds: the camera was only suspended
+  power switch   "CPU3: shutdown"; then "Enabling non-boot CPUs ...", with the clock at about 0.1 seconds: the camera was only suspended.
+                 A sleep by itself (power saving) looks the same. The main processor's memory outlives both; the camera core starts from stock
   battery out    "WARMBOOT" and "klog: initialize logging buffer": nothing older is left
   USB session    one "usbg_ldisc_start" line for each service session, in the order of the saved session folders
 The log is a ring: the 4 bytes "klog", the write offset, the wrap flag, then the text.
@@ -144,12 +145,13 @@ def writing_start(boots, written, sessions, all_sessions):
 
 # ------------------------------------------------------------------ the verdict
 
-def verdict(blob, read_utc, write, in_place, exception=()):
+def verdict(blob, read_utc, write, left, exception=()):
     """What happened since the steps were written. blob: the kernel log or b""; read_utc: the dump's started_utc; write: last_write() of the
-    sessions saved before it; in_place: the dump finds steps of this kit in the camera's memory; exception: text lines about the coprocessor's
-    own record of its last exception (it has no time, so it only adds detail).
-    state: "in place", "restarted", "switched off", "battery out", "gone" (not there, though the camera did not start again), "not applied"
-    (this computer wrote no steps that should still be there) or "not known"."""
+    sessions saved before it; left: whether the dump finds any value of this kit on the camera core (None: that could not be read); exception: text
+    lines about the coprocessor's own record of its last exception (it has no time, so it only adds detail).
+    state: "no restart" (at least one value is still there; whether all of them are is for what_it_says.py), "restarted", "switched off" (or asleep),
+    "battery out", "gone" (not there, though the camera did not start again), "not applied" (this computer wrote no steps that should still be
+    there) or "not known"."""
     read_at = utc(read_utc)
     boots = starts(blob, read_at) if blob and read_at is not None else []
     restarts = [k for k, b in enumerate(boots) if b["kind"] == "restart"]
@@ -158,9 +160,10 @@ def verdict(blob, read_utc, write, in_place, exception=()):
     later = [n for n in restarts if k is not None and n > k]
     out = {"state": "not known", "written_utc": write["written_utc"] if write else None, "steps": write["steps"] if write else [], "starts": boots,
            "restart": None, "older_restarts": [n for n in restarts if k is not None and n <= k], "restarts": restarts,
-           "switched_since": k is not None and any(b["kind"] == "power switch" for b in boots[k + 1:]), "exception": list(exception)}
-    if in_place:                                               # a restart returns the camera to stock: these steps have not seen one
-        out["state"] = "in place"
+           "switched_since": k is not None and any(b["kind"] == "power switch" for b in boots[k + 1:]), "exception": list(exception),
+           "unread": left is None}
+    if left:                                                   # a start puts the whole camera core back to stock: these values have not seen one
+        out["state"] = "no restart"
     elif written is None:
         out["state"] = "not applied"
     elif k is None:
@@ -171,7 +174,7 @@ def verdict(blob, read_utc, write, in_place, exception=()):
         out["state"] = "battery out"
     elif later:
         out.update(state="restarted", restart=later[0])
-    elif k >= 0:
+    elif k >= 0 and (left is False or k < len(boots) - 1):
         out["state"] = "gone" if k == len(boots) - 1 else "switched off"
     return out
 
@@ -179,10 +182,11 @@ def verdict(blob, read_utc, write, in_place, exception=()):
 def describe(v, camera):
     """The report's lines, the most important first."""
     s, boots = v["state"], v["starts"]
-    if s == "in place":
-        lines = ["restart since the steps were applied: none. They are still in the camera's memory, and a restart returns the %s to stock" % camera]
+    if s == "no restart":
+        lines = ["restart since the steps were applied: none. The %s still holds values of theirs, and a restart puts all of them back to stock" % camera,
+                 "  (whether every place still holds its value: see WHAT THIS SAYS at the end)"]
         if v["switched_since"]:
-            lines.append("  (the camera was switched off and on after they were applied: the power switch did not remove them)")
+            lines.append("  (the camera was switched off and on, or went to sleep, after they were applied, and that did not remove them)")
     elif s == "restarted":
         b = boots[v["restart"]]
         when = "at about %s, %d seconds after the USB session that wrote them began" % (clock(b), max(0, b["start"] - utc(v["written_utc"]))) if b["exact"] else "at %s" % clock(b)
@@ -190,10 +194,10 @@ def describe(v, camera):
                  "!!   A restart returns the %s to stock, so this dump shows the stock state. It takes about 3 seconds and is easy to miss." % camera]
         lines += ["  kernel log: " + x for x in b["reason"]] + ["  " + x for x in v["exception"]]
         if any(x["kind"] == "power switch" for x in boots[v["restart"] + 1:]):
-            lines.append("  (the camera was also switched off and on after that)")
+            lines.append("  (the camera was also switched off and on, or went to sleep, after that)")
     elif s == "switched off":
-        lines = ["the steps are no longer in the camera's memory: the camera was switched off and on after they were applied. The kernel log shows no",
-                 "  restart by itself since then"]
+        lines = ["the steps are no longer on the camera core: the camera was switched off, or went to sleep by itself (power saving), after they were",
+                 "  applied. The kernel log does not tell the two apart. It shows no restart since then"]
     elif s == "battery out":
         lines = ["the steps are no longer in the camera's memory: the battery was out after they were applied. That also starts the kernel log anew, so",
                  "  whether the camera restarted by itself before that is not known"]
@@ -203,7 +207,8 @@ def describe(v, camera):
         lines = ["restart: this computer has no saved session whose steps should still be applied, so there is nothing to compare"]
     else:
         lines = ["restart since the steps were applied: not known (%s)" %
-                 ("only dump_info copies the kernel log that tells" if not boots else "the kernel log does not say which start they were written in")]
+                 ("only dump_info copies the kernel log that tells" if not boots else "the places on the camera core could not be read" if v.get("unread") else
+                  "the kernel log does not say which start they were written in")]
     old = v["older_restarts"]
     if old:
         lines.append("  %d older restart(s) in the kernel log, the newest at %s: from an earlier run, not from this one" % (len(old), clock(boots[old[-1]])))
@@ -243,17 +248,19 @@ def selftest():
     def check(ok, what):
         out.append((bool(ok), "restart check: " + what))
     r = v(_log("battery", 100, 160), w(-60), True)
-    check(r["state"] == "in place" and "none" in describe(r, "A1")[0], "steps still in memory after a cold boot: no restart")
+    check(r["state"] == "no restart" and "none" in describe(r, "A1")[0] and "WHAT THIS SAYS" in describe(r, "A1")[1], "values of the steps still there after a cold boot: no restart")
     r = v(_log("battery", 100, "restart", 30), w(-50))         # written 20 s before the restart, the dump 30 s after it
     check(r["state"] == "restarted" and r["restart"] == 1 and "20 seconds after the USB session" in describe(r, "A1")[0] and "REMOTE Exception" in describe(r, "A1")[2],
           "a restart after the steps is found, with its time and its reason")
     r = v(_log("battery", 100, "restart", 30, "switch", 40, 47), w(-7, 1, 3), True)
-    check(r["state"] == "in place" and r["older_restarts"] == [1] and "earlier run" in describe(r, "A1")[1],
+    check(r["state"] == "no restart" and r["older_restarts"] == [1] and "earlier run" in describe(r, "A1")[2],
           "a restart from an earlier run, then the power switch, then steps that stay in memory: not blamed on them")
     r = v(_log("battery", 100, "restart", 30, "switch", 40), w(-3000, 2))      # the steps at 100, a session at 30, this dump at 40
     check(r["state"] == "restarted" and "or earlier" in describe(r, "A1")[0], "a restart after the steps is found through a later power switch (by the order of the sessions)")
     r = v(_log("battery", 100, "restart", 30, "switch", 40), w(-3000, 1, 2))   # the steps at 30
-    check(r["state"] == "switched off" and r["older_restarts"] == [1], "steps written after the restart, then the power switch: no restart since then")
+    check(r["state"] == "switched off" and r["older_restarts"] == [1] and "went to sleep" in describe(r, "A1")[0], "steps written after the restart, then the power switch or a sleep: no restart since then")
+    gone, unread = v(_log("battery", 100, 160), w(-60)), v(_log("battery", 100, 160), w(-60), None)
+    check(gone["state"] == "gone" and unread["state"] == "not known" and "could not be read" in describe(unread, "A1")[0], "no new start in the log: gone if the places read as stock, not known if they could not be read")
     r = v(_log("battery", 40), w(-3000, 1))
     check(r["state"] == "battery out", "the battery was out after the steps: the log cannot tell")
     r = v(_log("battery", 100, "restart", 20, "switch", 40), w(-3000, 1, 1))

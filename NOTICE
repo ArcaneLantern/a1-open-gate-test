@@ -81,10 +81,13 @@ additional terms above cover Arcane Lantern's material. Thank you to:
                           that the picture had not moved (A1 II kit,
                           issue 2)
   jacky5ting-ops          running test 7, the open gate and test 6 of kit
-                          5.0, test 7 of kit 5.2 and the open gate of kit
-                          5.3 on an A1 II, measuring the bands in the clips,
-                          and finding two faults in the report: the dump's
-                          register check and the time given for a restart
+                          5.0, test 7 of kit 5.2 and the open gates of kits
+                          5.3 and 5.4 on an A1 II, the first clean 3:2
+                          clips among them, and measuring the bands in the
+                          clips; showing what is left of the open gate after
+                          a sleep; and finding three faults in the report:
+                          the dump's register check, the time given for a
+                          restart, and "in place" without full agreement
                           (A1 II kit, issue 4)
   Maximapple              keeping the device serial number out of the
                           session log (pull request 1); comparing the
@@ -94,8 +97,9 @@ additional terms above cover Arcane Lantern's material. Thank you to:
                           table rows that test 7 leaves at stock as a likely
                           cause of those of its kit 5.2; what the camera's
                           logs do not record, and how to tell a restart in
-                          live view from one in a recording (A1 II kit,
-                          issue 4)
+                          live view from one in a recording; and the line in
+                          the code that let one place stand for "in place"
+                          (A1 II kit, issue 4)
   jeromykovatana          the reading of the camera's own stop in
                           CAM_VD_SEQUENCE that dump_info names
                           (zve10ii-open-gate-test issues 3, 4 and 6)

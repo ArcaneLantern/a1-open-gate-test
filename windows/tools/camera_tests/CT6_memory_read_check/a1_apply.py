@@ -25,7 +25,8 @@ TO DO. Before the camera, the whole plan runs on the simulated camera. (This rou
 
 The A1 port (2026-11-28) of the open-gate state that works on the A7 IV, A7S III and FX3: a true 3840x2560 file of the whole 3:2 sensor,
 shown at 3:2 on the rear screen, with the C3 button cycling an anamorphic preview. THE SENSOR STEPS OF THIS KIT HAVE NOT RUN ON AN A1. The
-other steps have (with the kit of 29 November 2026: every one ended in DONE). How it is built (modding/A1_PORT.md and its part notes):
+other steps have (with the kit of 29 November 2026: every one ended in DONE). An A1 II, whose sensor tables are the same, made two clean 3840x2560
+clips with the same values on 26 December 2026, in two runs, without a restart (jacky5ting-ops, issue 4 of the A1 II kit). How it is built (modding/A1_PORT.md and its part notes):
   - The A1 reads its full-frame 4K picture 2x2-binned from a 16:9 band of the sensor (4320x2430). The picture has its own window registers
     (on/off, first row, rows / 4); the 4K modes leave them off, and the sensor then sends that fixed band. L5 switches the window on at the
     full height in the 4K modes' own sensor setting (4320x2880, 3:2) with the autofocus rows to match, keeps the 4K mode's line timing, and
@@ -65,7 +66,13 @@ other steps have (with the kit of 29 November 2026: every one ended in DONE). Ho
   margins and those places in the picture records had all changed, so the runs do not say which of them does it. This kit takes kit 0.8's open
   gate again and changes one thing: the window starts on row 87 instead of 83, on the step of 8 rows, and the places that name that row go with
   it. The margins are the old ones again. Only the records for RAW output over HDMI, which ordinary recording does not use, keep their 98
-  places empty, as the camera leaves them. All of this is worked out from the firmware: no camera has run it.
+  places empty, as the camera leaves them. With the same values the A1 II then recorded two clean 3:2 clips, without a restart (its kit 5.4,
+  26 December 2026).
+
+  KIT 0.13 CHANGES NO VALUE of the open gate. In that tester's second run a sleep or a switch-off had put the camera core back to stock and left the
+  encoder side as it was: a state not to record in. So the apply asks for power saving to be switched off first. And the closing check says "in
+  place" only if every place that the dump looks at holds what the run wrote; before, one place on the camera core was enough (asked for by
+  jacky5ting-ops, the gap in the code named by Maximapple).
 
   WHAT TO RUN, in this order:
     apply  the full open gate (the launcher open_gate_apply)
@@ -87,11 +94,12 @@ other steps have (with the kit of 29 November 2026: every one ended in DONE). Ho
   screen / screen-putback   only the screen steps or their put back.
 
 The closing Movie check: the script asks you to unplug, watch the picture in Movie and plug in again, and runs the read-only dump itself. It
-says whether the camera restarted after the steps (restart_log.py), and reads what the four stored records program, the sensor's window
+says whether the camera restarted after the steps (restart_log.py) and whether every place that it looks at still holds what they wrote
+(what_it_says.py), and reads what the four stored records program, the sensor's window
 registers, the resize view, the panel type, the screen state and the camera's logs. Nothing is written in that session.
 
 WHAT DONE IS WORTH (kit 0.9, 2026-12-24; found with zve10ii-open-gate-test issue 17): every place was written, and read back from the camera, in
-that USB session. It holds until the camera restarts: then the steps are gone. A camera that restarts by itself leaves USB and comes back, which
+that USB session. It holds until the camera restarts, is switched off or goes to sleep: then the steps are gone. A camera that restarts by itself leaves USB and comes back, which
 looks like an unplug from here if it is away for GONE seconds or more. So the texts say to run dump_info before the camera is switched off or the
 battery comes out: its last lines tell the two apart. The sentences stand in what_it_says.py.
 
@@ -102,8 +110,9 @@ Rules it keeps:
 - Each step is one pinned library; the runner (a1_run.py) refuses any other bytes (in one session: each write must be that step's
   pinned library, in the planned order).
 Nothing is written to a firmware file or to the camera's settings. What is written lives in the running camera's memory. A cold boot (battery
-out for 10 seconds) removes it, and so does any restart. The power switch only suspends the camera (its kernel log goes on afterwards); whether
-the patch survives that is not known. So keep the A1 switched on from the first step to the last, and take the battery out to be sure of stock.
+out for 10 seconds) removes it, and so does any restart. The power switch, like a sleep (power saving), only suspends the main processor: on an
+A1 II that removed what is on the camera core and left the encoder side, which is not a state to record in. So keep the A1 on and awake from the
+first step to the last clip, and take the battery out to be sure of stock.
 """
 import argparse
 import json
@@ -131,7 +140,7 @@ RUNNER = HERE / "a1_run.py"
 LISTER = HERE.parent / "CT1_usb_first_contact" / "ct1_stage2_service.py"
 STILL = "still images (the Still/Movie/S&Q switch under the mode dial on Still; the mode dial on P, A, S or M)"
 MOVIE = ("Movie (the Still/Movie/S&Q switch on Movie; File Format XAVC HS 4K, XAVC S 4K or XAVC S-I 4K at 24p (23.98p), or 25p on a PAL camera; "
-         "Proxy Recording off)")
+         "APS-C S35 Shooting Off; Proxy Recording off)")
 
 
 def say(text=""):
@@ -282,12 +291,83 @@ def saw_4k_movie(f):
     return (d.get("resize_view") or {}).get("mode") in a1_run.DESIGN_MODES or (d.get("sensor_window_registers_now") or {}).get("state") not in (None, "another mode")
 
 
+def closing_answer(f, steps):
+    """What the closing dump says about these steps: "in place", or what it found instead; and the lines that say so. "In place" takes both: no restart,
+    and every place that the dump looks at holds what the steps wrote, on the camera core, on the encoder side and for the screen."""
+    restart = (f.get("restart") or {}).get("state", "not known")
+    log = restart_log.describe(f["restart"], "A1") if f.get("restart") else []
+    held, words = what_it_says.closing(f, steps, a1_run.SAYS)
+    if held == "in place" and restart != "restarted" or held == "not looked at" and restart == "no restart":
+        return "in place", ["NO RESTART. " + words[0], *words[1:], *(ln for ln in log[1:] if "WHAT THIS SAYS" not in ln)]
+    unsure = held not in ("gone", "in place")                 # a part is still there, or not every place could be read
+    out = ["!" * 78, *(words if unsure else ["THE STEPS ARE NOT IN THE CAMERA'S MEMORY ANY MORE:"] if restart != "restarted" else []), *log]
+    if held == "encoder only":
+        out.append("  (that is the camera core; the encoder side still holds its steps)")
+    if restart == "restarted":
+        out += ["What you saw after the restart was the stock picture. This is a result, not a fault of the run: please send the newest folders in",
+                "camera_private, and say what the camera's log does not: what the screen did after you set Movie (odd or dark for a few seconds, then a",
+                "normal picture?), whether you had pressed REC by then, and which recording mode, focus mode and SteadyShot setting were on."]
+    else:
+        out.append("Please send the newest folders in camera_private, and say whether the camera was switched off, went to sleep or had its battery out.")
+    out += ["!" * 78, ">>> Leave the camera on and run dump_info." if held == "not known" else ">>> Unplug USB now, and take the battery out for 10 seconds." if unsure else
+            ">>> Unplug USB now. Nothing needs putting back."]
+    return held if unsure else restart if restart != "no restart" else held, out
+
+
+def closing_selftest(steps):
+    """closing_answer() on made-up dumps of a camera that holds these steps, all of them or not. Nothing is sent to any device."""
+    cam, places, seen = a1_run.SAYS, a1_run.expected()["cp_sites"], [k for k in steps if k not in a1_run.SAYS.elsewhere]
+    core, encoder = [k for k in seen if not k.endswith("19")], [k for k in seen if k.endswith("19")]
+
+    def answer(held, change=None, state=None, words=None):
+        f = a1_run.check_result(what_it_says.read_out(held, cam, places, change=change, words=words).encode())["s3"]
+        left = a1_run.any_left(f, steps)
+        wrote = "20261227T000000Z"
+        start = {"kind": "restart", "start": restart_log.utc(wrote) + 40, "exact": True, "reason": []}
+        f["restart"] = dict(restart_log.verdict(b"", wrote, None, left), state=state or ("no restart" if left else "switched off"), written_utc=wrote, starts=[start], restart=0)
+        got, lines = closing_answer(f, steps)
+        return got, "\n".join(lines)
+
+    names = [x["name"] for x in places if what_it_says.agreement(a1_run.check_result(what_it_says.read_out(seen, cam, places, change={x["name"]: "STOCK"}).encode())["s3"], seen, cam)[2]]
+    good = answer(seen)
+    cases = [(good[0] == "in place" and good[1].startswith("NO RESTART. Everything is still in place: ") and "!!!" not in good[1], "every place holds its value and no restart: in place")]
+    for state, want in (("STOCK", "partly"), ("OTHER", "partly"), ("NOT READ", "not known")):
+        got = [answer(seen, {n: state}) for n in names if len(seen) > 1 or len(names) > 1]
+        cases.append((all(g[0] == want and "NO RESTART" not in g[1] and "Everything is still in place" not in g[1] and "Do not record" in g[1] for g in got),
+                      "any one of the %d places on the camera core at %s: %s, and it says not to record" % (len(names), state, want)))
+    if core and encoder:
+        slept = answer(encoder)
+        cases.append((slept[0] == "encoder only" and "ONLY THE ENCODER SIDE" in slept[1] and "battery out for 10 seconds" in slept[1], "only the encoder side is left (a sleep): a mixed state"))
+        if any(k in cam.preview_steps for k in seen) and "L5" in seen:
+            c3 = [answer(encoder, words=w) for w in a1_run.preview_words().values()]
+            cases.append((len(c3) == 4 and all(g[0] == "partly" and "NO RESTART" not in g[1] and "restart since the steps were applied: none" not in g[1] and "went to sleep" in g[1]
+                                               and "Do not record" in g[1] for g in c3), "a sleep, and C3 pressed after it: not in place, and not called a camera that never slept"))
+        cases.append((answer(core)[0] == "partly" and answer(encoder, {"av-cam.bin": "NOT READ"})[0] != "in place", "the camera core without the encoder side: not in place"))
+    modes = [not_in_4k({"decoded": {"resize_view": {"mode": m}, "sensor_window_registers_now": {"state": "another mode"}}}) for m in ("0x8c1", "0x5001", "0x5000")]
+    cases.append(("APS-C / SUPER 35 CROP" in modes[0][0] and a1_run.CROP_MENU in modes[0][1] and all(len(m) == 1 and "NOT IN A 4K MOVIE MODE" in m[0] for m in modes[1:])
+                  and "APS-C S35 Shooting Off" in MOVIE, "a clip made in the APS-C / Super 35 crop: it says so, and which setting to change"))
+    stock, again = answer([]), answer([], state="restarted")
+    cases.append((stock[0] == "switched off" and again[0] == "restarted" and "NOT IN THE CAMERA'S MEMORY" in stock[1] and "BY ITSELF" in again[1], "nothing left: switched off, or restarted by itself"))
+    for ok, what in cases:
+        say("%s  closing check: %s" % ("PASS" if ok else "FAIL", what))
+    if not all(ok for ok, _ in cases):
+        raise SystemExit("STOP: the closing check's self-test failed. Nothing was sent to any device.")
+
+
+def not_in_4k(f):
+    """What to say when everything is in place but the camera was in none of the open gate's modes when the closing dump was made."""
+    if a1_run.crop(f) == "movie":
+        return ["Everything is in place, but the camera was in its APS-C / SUPER 35 CROP (see above), so this does not show the open gate yet.",
+                ">>> Set %s to Off." % a1_run.CROP_MENU]
+    return ["Everything is in place, but the camera was NOT IN A 4K MOVIE MODE since then, so this shows nothing about it yet."]
+
+
 def movie_session(steps):
-    """The closing read-only session: what the camera did in Movie, and whether the steps are still in place. Returns the restart check's state, "mixed" if
-    only the encoder side still holds its steps, or None if there is no result."""
+    """The closing read-only session: what the camera did in Movie, and whether everything that was applied is still in place. Returns "in place", what
+    it found instead (closing_answer), or None if there is no result."""
     say()
     say("=" * 78)
-    say("One more session, and it only READS: it says whether the steps are still in place or the camera restarted, and records its state.")
+    say("One more session, and it only READS: it says whether everything is still in place or the camera restarted, and records its state.")
     say(">>> 1. Unplug the USB cable. Leave it out during steps 2 and 3.")
     say(">>> 2. Set %s." % MOVIE)
     say("       Watch the rear screen for 15 seconds and remember what you see: a normal picture, or anything odd (lines, colours, black parts, a")
@@ -295,7 +375,7 @@ def movie_session(steps):
     if "C19" in steps:
         say("       Press C3 a few times: the picture should get narrower bands (2:1, 2.25:1, 2.4:1) and come back to 3:2.")
     say(">>> 3. Only after those 15 seconds: record one clip of 3 to 5 seconds. (If the camera restarts, we then know whether you were recording.)")
-    say(">>> 4. Plug the USB cable in again, still in Movie. Do NOT switch the camera off and leave the battery in.")
+    say(">>> 4. Plug the USB cable in again, still in Movie. Do NOT switch the camera off, and do not let it go to sleep.")
     for tries_left in (1, 0):
         say(AWAY)
         say(what_it_says.WAITING)
@@ -312,41 +392,20 @@ def movie_session(steps):
         if rc or which != "dump" or not f:
             say(what_it_says.NOT_FINISHED)
             return None
-        state = (f.get("restart") or {}).get("state", "not known")
+        state, answer = closing_answer(f, steps)
         if state != "in place" or saw_4k_movie(f):
             break
-        say("The steps are in place, but the camera was NOT IN A 4K MOVIE MODE since then, so this shows nothing about them yet.")
+        for ln in not_in_4k(f):
+            say(ln)
         if tries_left:
             say(">>> Unplug the cable, set %s," % MOVIE)
             say("    watch the screen for 15 seconds, only then record a short clip, and plug the cable in again, still in Movie.")
         else:
             say("Please run dump_info after you have been in Movie, before the camera is switched off.")
-    lines = restart_log.describe(f["restart"], "A1") if f.get("restart") else []
-    still, answer = what_it_says.closing(f, steps, a1_run.SAYS)
-    mixed = still is False and what_it_says.verdict(f, a1_run.SAYS) == "encoder only"
-    if state != "in place":
-        say("!" * 78)
-        if mixed or still is None:                   # the encoder side is still changed, or not every place could be read
-            for ln in answer:
-                say(ln)
-        elif state != "restarted":
-            say("THE STEPS ARE NOT IN THE CAMERA'S MEMORY ANY MORE:")
-        for ln in lines:
-            say(ln)
-        if mixed:
-            say("  (that is the camera core; the encoder side still holds its steps)")
-        if state == "restarted":
-            say("What you saw after the restart was the stock picture. This is a result, not a fault of the run: please send the newest folders in")
-            say("camera_private, and say what the camera's log does not: what the screen did after you set Movie (odd or dark for a few seconds, then a")
-            say("normal picture?), whether you had pressed REC by then, and which recording mode, focus mode and SteadyShot setting were on.")
-        else:
-            say("Please send the newest folders in camera_private, and say whether the camera was switched off or its battery was out.")
-        say("!" * 78)
-        say(">>> Unplug USB now, and take the battery out for 10 seconds." if mixed or still is None else ">>> Unplug USB now. Nothing needs putting back.")
-        return "mixed" if mixed else state
-    say("NO RESTART: the steps are still in the camera's memory.")
-    for ln in lines[1:]:
+    for ln in answer:
         say(ln)
+    if state != "in place":
+        return state
     decoded = f.get("decoded") or {}
     w = (decoded.get("design_mode_windows") or {}).get("0x8c0")
     if w:
@@ -467,7 +526,7 @@ def one_session_apply(what, plan, shown, applying):
         return
     n = rec.get("stopped_at")
     say()
-    say("STOPPED %s: %s." % ("at step %d (%s)" % (n, plan[n - 1]) if n else "before the first step", res.get("one_session_stop") or "see the lines above"))
+    say("STOPPED %s: %s." % ("at step %d (%s)" % (n, plan[n - 1]) if n else "before the first step", str(res.get("one_session_stop") or "see the lines above").replace("before the first step: ", "", 1)))
     if n and plan[n - 1] != "check":
         say(what_it_says.IF_IT_RESTARTED)
     checked = plan[0] == "check" and rec.get("done", 0) >= 1
@@ -475,6 +534,8 @@ def one_session_apply(what, plan, shown, applying):
     if plan[0] == "check" and not checked:
         say("The read-only check did not say READY (or did not finish): NOTHING WAS WRITTEN. Its lines are above.")
         say("Start from a cold boot (battery out for 10 seconds) in %s, and run this again." % STILL)
+        if "did not come back as a service device" in str(res.get("one_session_stop")):
+            say("Do take the battery out first: when one A1 was tried again without that, it restarted by itself. The try after that worked.")
         say("(If a state or test of this kit is applied in this power-on, the check says NOT READY: put it back, or pull the battery, first.)")
     elif written == 0:
         say("No step of this run was %s. To be sure of the camera's state: cold boot it (battery out for 10 seconds)." % ("applied" if applying else "put back"))
@@ -557,6 +618,7 @@ def main():
             one_session_selftest(oplan)
         if movie:
             replug_selftest()
+            closing_selftest(steps)
         say()
         say("Self-test only: nothing was sent to any device." if a.selftest else "Dry run only: nothing was sent to any device.")
         return
@@ -571,9 +633,10 @@ def main():
             say("THIS SENSOR STEP HAS NOT RUN ON AN A1 YET. On an A1 II an earlier test 7 did: no blue cast, but bands of its own every 30 rows, because")
             say("  it moved the picture by 224 rows. This one moves it by 120. It was checked against the A1's own firmware in emulation only.")
         elif a.what != "screen":
-            say("THIS SENSOR STEP HAS NOT RUN ON AN A1 YET. On an A1 II the open gate of its kit 5.0 recorded, but blue and banded. The one of its kit 5.3,")
-            say("  which changed several things at once, restarted that camera. This one is the first of the two again with one change: its window starts")
-            say("  on row 87, on the sensor's step of 8 rows. It was checked against the A1's own firmware code and tables in emulation only.")
+            say("THIS SENSOR STEP HAS NOT RUN ON AN A1 YET. It was checked against the A1's own firmware code and tables in emulation only.")
+            if a.what == "apply" and not a.real_rows:
+                say("  An A1 II, whose sensor tables are the same, made clean 3:2 clips with the same values on 26 December 2026 (its kit 5.4, XAVC HS 4K")
+                say("  23.98p), in two runs, without a restart.")
         if a.what not in ("screen",):
             say("  Possible outcomes are listed in README.md. A restart is harmless: the patch is memory only, the camera comes back stock.")
         if a.what == "apply":
@@ -586,13 +649,16 @@ def main():
             say("  --real-rows: the first scaler keeps all 2,880 rows. Try it only after the default (squeezed) apply has worked on your camera.")
     else:
         say("It has to follow an apply of this kit (with the same --no-si / --real-rows choices).")
-    say("A cold boot (battery out for 10 seconds) returns the camera to stock. The power switch only suspends the camera, and whether the patch")
-    say("survives that is not known: so KEEP THE CAMERA SWITCHED ON from now until the script says it is finished.")
+    say("A cold boot (battery out for 10 seconds) returns the camera to stock. On an A1 II a SLEEP (power saving) or the POWER SWITCH undid only a part")
+    say("of it, and a clip recorded then is no good. So keep the camera ON AND AWAKE until you have your clips. In the camera's menu, before you go on:")
+    say("  MENU > Setup > Power Setting Option: set Power Save Start Time to Off.")
     if a.what in ("apply",) + TESTS:
         if a.what in TESTS:
             say("You need a clip to compare with: the camera on a TRIPOD, manual focus, and a short STOCK clip of the scene (XAVC HS 4K 23.98p, or")
             say("  25p on a PAL camera). Record it BEFORE the cold boot below, and do not move the camera or the lens afterwards.")
         say("SteadyShot: set it to OFF (and say so in your report if you also try Active).")
+        say("The APS-C / SUPER 35 CROP: set %s to OFF. The open gate is for the full frame" % a1_run.CROP_MENU)
+        say("  only: in the crop the clip is the normal 16:9 picture, stretched. On Auto, an APS-C lens switches the crop on by itself.")
         say("Before you go on: %s, a charged battery," % STILL)
         say("and a camera that was cold booted and has not been in Movie or S&Q since. (If it starts in Movie: set the switch to Still,")
         say("pull the battery for 10 seconds, put it back and switch on: it starts in stills.)")
@@ -678,7 +744,7 @@ def main():
             say("  the Super 35 / APS-C crop or Proxy Recording.")
             say("If the picture has bands or a colour cast, please send a short clip of a plain, bright surface with your report. Then test7_window can")
             say("  help to find the cause. If the camera restarts, test5_bottom_band can.")
-            say("To return to stock: battery out for 10 seconds.")
+            say("To return to stock: battery out for 10 seconds. After a sleep or the power switch: the same, then apply again.")
         for line in what_it_says.if_it_restarts("Replug USB"):
             say(line)
 

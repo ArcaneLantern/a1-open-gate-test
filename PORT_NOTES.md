@@ -1,11 +1,12 @@
 # A1 4.00 open gate: port notes
 
-Status 2026-12-26, kit 0.12: kit 0.8's open gate again, with only the start row of the sensor's window moved (83 -> 87) and the places that name that row.
-Built from the firmware 4.00 files and emulated. The sensor steps (P16, L5, R5, T5) have **not run on an A1**. An A1 II, whose sensor tables are the
-same, ran the values of kit 0.8 (its own kit 5.0, 25 December 2026): it recorded 3840 x 2560 without a restart, with a blue cast and fine bands.
-With the open gate of kit 0.11 (its own 5.3) the same camera restarted, twice, on 26 December. It also ran test 7 of kit 0.10 (its own 5.2):
-no blue cast and no restart, but bands of the test's own. L16, L19, I19, S16 and C19 have been applied on an A1 (17 December 2026, every one DONE;
-no clip recorded).
+Status 2026-12-27, kit 0.13: kit 0.12's open gate, byte for byte (the same designs and libraries). On 27 December 2026 an A1 took all six steps of kit 0.12 and
+**recorded in 3840 x 2560 without a restart, but in its APS-C / Super 35 crop** (below), which the sensor step does not change. So L16, L19,
+S16 and C19 work on an A1. L5 was written and read back, 22 of 22 places, and **nobody has seen it at work on an A1**; P16, R5 and T5 have not run on one. An
+A1 II, whose sensor tables are the same, ran these values on 26 December 2026 (its own kit 5.4): **two clean 3840 x 2560 clips, in two separate runs, without a
+restart** (jacky5ting-ops, issue 4 of the A1 II kit). The versions before did not get that far on it: the values of kit 0.8 recorded with a blue cast and fine
+bands, those of kit 0.11 restarted the camera, twice. Kit 0.13 changes how the scripts decide that the steps are in place, what they say about power saving and the
+crop, and how they read the camera core's message log. The design files keep the status line of the day they were built, "never run on a camera".
 
 ## The camera's software, in one paragraph
 
@@ -53,7 +54,7 @@ bodies (A1 and A1 II; the same tables):
     table below).
   - *Kit 0.12* takes kit 0.8's margins again and moves the band row alone, 0 -> 2: LC [4] = 95 and the start is 95 - 4 - 4 = 87. The places that name
     the row go with it: LC [4], crop [3], the geometry's band row and +0x95e of each record. The rows sent (3,189) and the read-out length stay. The
-    picture lies two rows of the read-out lower than before.
+    picture lies two rows of the read-out lower than before. *On an A1 II:* two clean clips, no restart; the bands of 8 sensor rows are gone.
 - **The autofocus rows' map (kit 0.11).** The sensor's autofocus pixels sit in fixed rows, the same ones in every 60 (30 in the 2x2 read-out). Every
   movie picture record points at up to three bit maps of these rows (+0x948, +0x94c, +0x950; length at +0x958)
   and says at +0x95e at which sensor row its picture starts. In all six stock movie settings of both bodies that is the real row, crop [3].
@@ -61,7 +62,7 @@ bodies (A1 and A1 II; the same tables):
     (offset 0). Test 7 of kit 0.10 moved the picture by 224 rows and wrote nothing, so the camera corrected the wrong rows.
   - *On a camera:* that test's clip has bands every 30 rows of the read-out (26.7 output rows; jacky5ting-ops, issue 4 of the A1 II kit). Blue is lowest on rows 9 to 11 and
     14 to 16 of every 30 in an older A1 II clip whose picture came 20 rows late; the third map marks rows 9, 10, 15 and 16.
-  - *Not shown:* that a clip is clean when the map fits. No open gate has recorded with the window on the step yet.
+  - *With the map right* (the open gate of the A1 II's kit 5.4) the bands every 30 rows are gone to the eye. About 0.1 of 1023 is left of them, below the grain.
 - **Who waits:** the picture stage waits for the last row its picture record names, the autofocus stage for the last row of its layout. When a
   stage is still busy after 11 frames the camera core forces an exception ('S-Ele Refresh ng', pc 0x42b1ba) and the camera restarts.
 
@@ -79,16 +80,17 @@ Counted this way, every result but one comes out right (`a1_rows.py`; rows per f
 | kit 0.10, open gate, real rows, test 5 (`ogsq`, `ogh2880`, `ogbb_a1_v3`) | 3,189 | 3,189 | not run |
 | kit 0.11, open gate (`ogsq_a1_v4`) | 3,189 | 3,189 | on an A1 II: **restarted, twice: the row count does not explain this one** |
 | kit 0.11, real rows, test 5 (`ogh2880`, `ogbb_a1_v4`) | 3,189 | 3,189 | not run |
-| **kit 0.12, open gate, real rows, test 5** (`ogsq`, `ogh2880`, `ogbb_a1_v5`) | 3,189 | 3,189 | not run |
-| **kits 0.11 and 0.12, test 7** (`fhband_a1_v4`) | 2,725 | 2,725 | not run |
+| **kits 0.12 and 0.13, open gate** (`ogsq_a1_v5`) | 3,189 | 3,189 | on an A1 II: **recorded 3840 x 2560, clean, twice**; on an A1 only written and read back, not used (it was in the crop) |
+| kits 0.12 and 0.13, real rows, test 5 (`ogh2880`, `ogbb_a1_v5`) | 3,189 | 3,189 | not run |
+| kits 0.11 to 0.13, test 7 (`fhband_a1_v4`) | 2,725 | 2,725 | not run |
 
 The autofocus stage waits for 2,725 rows in every one of them. The builders now refuse a design in which a stage waits for more rows than
 the sensor sends, whose window starts off the step of 8, whose picture lies where its map does not
 fit, or whose records keep another frame's row count.
 
-- **The version that recorded, the one that restarted, and this one** (24p and 25p full-frame 4K; the other steps are the same library files in all three):
+- **The version that recorded in blue, the one that restarted, and the one that records clean, all on an A1 II** (24p and 25p full-frame 4K; the other steps are the same library files in all three):
 
-| | kit 0.8 (v2), recorded | kit 0.11 (v4), restarted | kit 0.12 (v5), not run |
+| | kit 0.8 (v2), recorded, blue | kit 0.11 (v4), restarted | kits 0.12 and 0.13 (v5), clean |
 |---|---|---|---|
 | first row of the window; rows it covers | 83; 83 to 5874 | 79; 79 to 5870 | 87; 87 to 5878 |
 | lead, margin above, margin below, trail (stream-0 [11], [12], [14], [15]) | 2, 6, 6, 0 | 6, 4, 4, 0 | 2, 6, 6, 0 |
@@ -143,31 +145,90 @@ does not, but only RAW output over HDMI needs that). No resize-override step: th
 
 - **"The sensor takes the full height"** (kit of 28 November): it took the autofocus rows. The picture window stayed off.
 - **"Rung 0 restarted"** (17 December): the dump found the restart of an earlier run in the log. The power switch only suspends the camera and
-  the log goes on, so an old restart stays in it until the battery is taken out. The kit now looks at the patch first: if it is still in
-  memory there was no restart since the write; only restarts after the write count, and older ones are listed as older.
+  the log goes on, so an old restart stays in it until the battery is taken out. The kit now looks at the patch first: if any of it is still on
+  the camera core there was no restart since the write; only restarts after the write count, and older ones are listed as older.
 - **The closing check of the full apply missed a restart** (17 December): it ended 2 seconds too early. It now asks for a cable that was out for 8
   seconds, and says so if the camera had not been in a 4K movie mode since the write.
 
 ## Not known until an A1 runs it
 
-1. **Whether this open gate runs, and whether its picture is clean.** `open_gate_apply` answers both. If it restarts the camera, test 5 (the same sensor
+1. **Whether this open gate runs on an A1 as it does on an A1 II.** `open_gate_apply` answers it. If it restarts the camera, test 5 (the same sensor
    frame, the stock-size stage) tells the sensor side from the stages behind it.
    (A mode swap like the A1 II kit's test 6 is no way out: it restarted the first A1 II that ran it with the right table values.)
 2. Whether the resize set-up's output limit branch is taken for the 4K movie request (it would give 3840x2430 picture rows with the
-   squeezed form; the real-rows form is immune; the closing dump prints the view and says so).
-3. That appFw.so's first mapping covers the cave (inferred from the ELF header; seen in an A7S III dump of the same layout). C19 was applied
-   on an A1 and ended in DONE; whether C3 cycles the preview was not reported.
-4. C3's event id 0x2150006 and system mode 3 = movie (carried from the A7 IV / A7S III, where they hold).
-5. Autofocus at full height (its layouts stay stock, as on the bodies whose open gate works).
-6. Whether the patch survives the power switch; in-camera playback of 3840x2560 clips; 29.97p (not built).
+   squeezed form; the real-rows form is immune; the closing dump prints the view and says so). In the crop it was not: 3840x2560 from 2,438 rows.
+3. *Answered on 27 December:* appFw.so's first mapping covers the cave. C19 ran, and C3 cycled the preview. The three dumps in Movie hold the 3:2 state in all 21 screen words.
+4. *Answered with it:* C3 sends 0x2150006 and system mode 3 is movie on an A1 too.
+5. Autofocus at full height (its layouts stay stock, as on the bodies whose open gate works); SteadyShot and long takes, on the A1 II too.
+6. *Answered on 27 December:* a sleep or the power switch undoes only a part of it, as on an A1 II. After one, a second apply found the sensor side, the output size
+   and the screen at stock (L5, L16, S16: DONE) and the rest in place (L19, I19, C19: NOTHING TO DO).
+7. In-camera playback of 3840x2560 clips; 29.97p (not built).
 
 Pinned library hashes are in `windows/tools/camera_tests/CT6_memory_read_check/a1_run.py`.
+
+## How "in place" is decided (kit 0.13, 2026-12-27)
+
+Until kit 0.12 one place on the camera core that held a value of ours was enough for "in place": `in_place()` in `a1_run.py` asked only whether there was
+any. With one place right, and all the others at stock, foreign or not read, the closing check would have said that the steps are still in place.
+Maximapple found it by reading the code, jacky5ting-ops asked for full agreement (issue 4 of the A1 II kit). No camera has shown such a state: a restart
+and a sleep both put the whole camera core back.
+
+- **Two questions, two answers.** *Did the camera restart or sleep since the write?* One value of ours that is still on the camera core is enough to say
+  no (`any_left()`, `restart_log.py`: "no restart"). *Is everything there?* takes every place (`steps_held()` in `what_it_says.py`). The closing check says
+  "in place" only if both say so.
+- **What is compared.** Each step has its design file, the one its library was built from. `steps_held()` takes every place that the read-out covers and that a
+  design writes, and compares it byte for byte: on the camera core, the four rows and the MP4 heights in libmpr.so, and av-cam.bin by its count. The four stored
+  records count as a whole, in the NTSC or the PAL form. The report gives the numbers per step: L5 22 places, L16 1, L19 107, S16 14.
+- **What it can say.** *In place*: every place of every step holds its value. *Partly*: some do not; they are named, with what they hold instead. *Mixed*:
+  whole steps are there, but the sensor side, the output size and the encoder side do not belong together, for example after a sleep. *Not known*: a place
+  could not be read. *Stock*, *encoder side only*: as before. For everything but the first the closing check stops with a box, says not to record like
+  this, and asks for the battery to come out and a new apply. It never applies anything again by itself.
+- **The C3 preview** writes the screen step's places itself: all of them, with the values of its state. A preview left at 2:1, 2.25:1 or 2.4:1 therefore counts as
+  in place, if every screen word that was read fits that one state (`preview_state()`; the states come from the routine's design file). The lines then say where the
+  preview is. The routine as shipped was pressed in emulation from every state: it leaves exactly these words and changes no others.
+- **After a sleep** a press of C3 puts the screen back at 3:2 on an A1, on its own, while the sensor side stays at stock. So after a run that changed more than the screen, the screen's places do not
+  count as a sign that the camera core has not started again (`any_left()`), and the report still says that the camera slept.
+- **What it does not look at.** The steps for XAVC S-I (I19) and the C3 preview (C19) change places that neither read-only library reads. The report says so.
+- **Checked.** The kit's own check and dump libraries ran on an emulated camera: 24 states of the kit in NTSC and PAL, 88 cases with one single place put
+  to stock or to a foreign value, 14 with a page that cannot be read. All 126 are named right. The 26 saved read-outs of testers' cameras that hold values of a
+  kit (both bodies) agree in full with the design versions of their time, so the rule raises no false alarm on real read-outs. A camera fills in some
+  fields of the stored records by itself while it runs. In the 60 saved read-outs that show such a record none of those bytes is one that the record is
+  judged by, and laid over the present design each of them still reads as in place. The six read-outs of the A1 of 27 December, taken with kit 0.12, read as in
+  place in every one of 22 + 1 + 107 + 14 places. The first camera to run this rule will be a tester's.
+
+## The APS-C / Super 35 crop (2026-12-27)
+
+The open gate changes the full-frame 4K modes only: 0x820, 0x2820, 0x8c0 and 0x28c0, column 2 of the register matrix. The crop has drive modes of its own, and
+they are easy to get into: *APS-C S35 Shooting* stands on *Auto* or *On*, and on *Auto* an APS-C lens is enough.
+
+| Drive mode | Column | What it reads | Used for |
+|---|---|---|---|
+| 0x8c1, 0x821 | 5 (sensor mode 0x12) | 5760 x 3240, every pixel, from row 1341, left margin 1476 | 4K at 23.976p / 25p, and at 29.97p |
+| 0xbc1, 0xb21, 0xae1; 0xaa1 | 6; 7 | the same area, 2 x 2 and 3 x 3 binned | HD |
+| 0x5001, 0x5201, 0x5401, 0xc010, 0xc110; 0x5021, 0x5004 | 12; 11 | 5616 x 3744, 6 x 6 and 3 x 3 binned | stills live view |
+
+- **What happens there.** The sensor side of the open gate does not touch these modes, so the camera reads its normal 16:9 crop. The first scaler makes 4336 x 2438
+  of it, and the steps for the output size and the encoder then make 3840 x 2560 of that: the normal picture, 2560 / 2160 = 1.185 times too tall. Seen on the
+  A1 of 27 December: three dumps in Movie, all in mode 0x8c1, view 4336 x 2438 -> 3840 x 2560, the sensor's registers those of column 5.
+- **How the kit sees it.** The resize set-up's view holds the drive mode. In all 34 saved dumps of both bodies with a mode of the table there, the sensor's registers
+  are closest to the column of the same mode, so the two are only used together (`crop()` in `a1_run.py`). Named are the movie modes and, more softly, the stills live view.
+- **Corrected.** These notes called column 1 (0x7e0, 0x7e2) "the APS-C modes". It is not: it reads 3840 x 2160 out of 4320 x 2430, a 1.125x crop, at 59.94p and
+  29.97p, and has no 24p entry.
+- **Not built:** an open gate for the crop itself.
+
+## The camera core's message log (kit 0.13, 2026-12-27)
+
+A dump copies the two areas that the firmware's settings (`ulogio.bin`) name for the camera core's own message log, and its helper prints NOT AS EXPECTED. The log is there: it begins 0x57c and
+0x51c bytes into the copies, behind a header of its own ("RBUF", the start, the size, the free bytes, the read and the write position), and what lies behind the write
+position is old. In the 25 saved dumps of testers' A1s that hold the copies it holds one kind of message only: *MP Liro Start*, *Stop* and *Stop end*. Each has one start,
+and one stop and start more for every sleep or use of the power switch that the main processor's log shows since the camera's last start, 25 of 25 (and 6 of 6 for an A1 II, at the same offsets); the clock then goes on
+at the next million seconds. `core_log()` reads it, and the report gives it in one line. The helper itself did not change.
 
 ## The register check in a dump (kit 0.10, 2026-12-25)
 
 The sensor's register copy (100 registers) is compared with every column of the register matrix, and the closest column names the sensor
 setting. Kits 0.8 and 0.9 compared it with the matrix of the 4.00 file. The full open gate changes eight cells of column 2, and two of the new
-values (window on, high bits of the row count) are those of column 1, the APS-C modes: on an A1 II column 1 came out ahead by 81 to 79, and
+values (window on, high bits of the row count) are those of column 1 (0x7e0, 0x7e2: a 1.125x crop at 60p and 30p): on an A1 II column 1 came out ahead by 81 to 79, and
 the line that says what the window registers were last set to was left out (found by jacky5ting-ops, issue 4 of the A1 II kit). The check now
 reads the matrix in the camera's memory. It trusts that only if it is the file's everywhere but in those eight cells, and otherwise falls back
 to the file's. Column 2 then has 87 of 100 (the other 13 hold values of the moment). The report shows the result against the file's matrix
@@ -176,8 +237,8 @@ beside it when the two differ. The self-test rebuilds the tester's numbers from 
 ## The crash record in a dump (since kit 0.9, 2026-12-24)
 
 A check and a dump end with WHAT THIS SAYS (`what_it_says.py`, the same file in every kit; this body's facts are `SAYS` in `a1_run.py`): the
-steps in place, everything at stock after a run that ended in DONE, or a mixed state (the camera core at stock, the encoder side not). A
-dump also reads the crash record. Texts and report only: no step, library, design or address of the kit changed. Checked on the emulated
+steps in place, everything at stock after a run that ended in DONE, or a mixed state (the camera core at stock, the encoder side not); how that is
+decided since kit 0.13 stands above. A dump also reads the crash record. Texts and report only: no step, library, design or address of the kit changed. Checked on the emulated
 results of the kit's own check and dump libraries (40 states of a model camera), on made-up logs, and on the 19 saved dumps of testers' A1s
 (27 November to 17 December 2026; private, not in the repo): 7 with values of this kit or an earlier one in place, 12 at stock, 7 of those
 with a crash record (six different ones). The new report has not run on a camera.
@@ -195,10 +256,9 @@ with a crash record (six different ones). The new report has not run on a camera
   gives a time only if the stack holds that way's return address (`0x42b39f` at sp + `0x14`) and the rate comes out between 20 and 130
   frames a second.
 - **What the block looks at.** The sensor side (the register matrix, the table spans, the picture and stored records), the output size, the
-  encoder side and the screen words (S16 for 4:3 panels, W16 for a 3:2 rear panel), each with the values of the first 3840 x 2560 design
-  (L5, L16, L19, S16). `--real-rows` and tests 5 and 7 hold other values in some of these places: the block then names the run that put them
-  there, if this computer saved it, and does not call it a fault. The XAVC S-I step (I19) and the C3 routine (C19) change places that
-  neither library reads: the block says so, and a saved run of only those does not count as the newest apply.
+  encoder side and the screen words (S16 for 4:3 panels, W16 for a 3:2 rear panel). Each step is compared with its own design: since kit 0.13
+  `--real-rows` and tests 5 and 7 as well. The XAVC S-I step (I19) and the C3 routine (C19) change places that neither library reads: the block says so,
+  and a saved run of only those does not count as the newest apply.
 - **Two logs.** The restart check at the top of the report (`restart_log.py`) reads the main processor's kernel log. The power switch does
   not clear that one, and it dates every start. WHAT THIS SAYS takes the check's verdict and adds what only the camera core's log holds: why
   it stopped. A check has no kernel log to read, so it points to `dump_info`; the closing Movie check is a dump and has both.

@@ -45,6 +45,17 @@ changed: the open gate is kit 0.12's, byte for byte. The same values recorded cl
 The same kit names the APS-C / Super 35 crop (crop_words): the open gate is for the full frame only, and the first A1 that recorded a 3840x2560 file had the
 crop on (mode 0x8c1). The report said only "not in a 4K movie mode". It also reads the camera core's own message log where an A1 has it
 (core_log), instead of calling it NOT AS EXPECTED.
+
+Kit 0.14 (2026-12-28): two more encoder steps, M19 and J19 (apply --rate30): L19 and I19 with 29.97p (30p) as well, asked for by hehemetaball-stack
+(issue 3 of the A1 kit's repository). M20 and J20 put back every version of the encoder steps, and the put back now runs them. No other step changed. The
+sensor side needed nothing: L5 already covers the 29.97p mode. Built from the camera's own tables and checked in emulation; 29.97p HAS NOT RUN ON A CAMERA.
+
+The same kit has one for 59.94p and 50p, H19 (apply --rate60, on top of M19 and J19), asked for by jacky5ting-ops (issue 4 of the A1 II kit's repository).
+The sensor side needed nothing here either: the full-frame 4K modes of 59.94p and 50p are 0x820 and 0x2820, the ones of 29.97p. Not covered: XAVC HS 4K at
+4:2:2 10-bit, whose reference pictures would not fit the memory that the camera has for them. H20 puts it back, first of the encoder steps. Checked in
+emulation; 59.94p and 50p HAVE NOT RUN ON A CAMERA.
+
+A write step's result no longer lists the ten folders of /proc/driver/pcie as problem lines (what_it_says.problem_lines; asked about by jacky5ting-ops).
 """
 import argparse
 import functools
@@ -68,8 +79,8 @@ import what_it_says  # noqa: E402
 
 FIRMWARE, MODEL, BUILD = "4.00", "ILCE-1", "a1_400"
 S3 = HERE / "helper_a1"                      # this kit's folder (the name S3 is kept from s3_run.py)
-PINS = {"check": ("libJit_a1_check.so", "79d1ebb999cdbd858aefe256e5eb26652535f9cfba7c4877cb204c0728902b6e"),      # a1read_v5 (2026-12-26: the v5 designs)
-        "dump": ("libJit_a1_dump.so", "29b0ce4b3aaf01540a4d62fde56cabc2b4ecfb8e0c9f5a903d6a0c500ba02227")}       # + the two logs
+PINS = {"check": ("libJit_a1_check.so", "b8ab12f2696648158351e0d9a55bbcaad7a9ea9b592b91dff446f2e9a2c46c80"),      # a1read_v6 (2026-12-28: its sample of encoder entries is one that no step writes)
+        "dump": ("libJit_a1_dump.so", "0ad02d6bd8c670de5dd30ad499d91e3436ef1b9a2e2be4ba46adb39a5d18e4b0")}       # + the two logs
 LEVELS = {"check": 101, "dump": 102}              # numbers outside the A7 IV runner's own levels: none of its level-specific code runs
 # THE WRITE STEPS. Each is one library built from the A7 IV helper's write code with this camera's tables (helper_a1/build_a1_write.sh).
 # They change the running camera's memory until a cold boot. They are run through a1_apply.py, never by a launcher of the read-only kit.
@@ -96,7 +107,8 @@ LEVELS = {"check": 101, "dump": 102}              # numbers outside the A7 IV ru
 # The v5 designs (ogsq, ogh2880, ogbb) are kit 0.8's v2 ones with one change: the window starts on row 87 instead of 83, and the places that name that row
 # go with it. 87 is on the 8-row step, and the whole window (rows 87 to 5878) lies inside the rows that Sony's own modes read (82 to 5889). The margins are
 # kit 0.8's again, the stock 8 rows in those 16 places too, though this frame has 6. Only the pair for RAW output over HDMI, which ordinary recording does
-# not use, keeps its 98 places empty, as the camera leaves them. The v5 designs have not run on a camera.
+# not use, keeps its 98 places empty, as the camera leaves them. They recorded clean clips on an A1 II on 26 December
+# 2026 (its kit 5.4), and on an A1 on 28 December (kit 0.13).
 WRITE_STEPS = {
     # P16/P17 (test7): fhband_a1_v4, four register-matrix words and nothing else (the first row's high byte is the same as in stock). As many rows
     # as stock, 120 rows of the picture further up: no stage can run out of rows, and the framing moves by about 5% of the picture height.
@@ -122,13 +134,24 @@ WRITE_STEPS = {
     "L16": ("libJit_a1_L16.so", "ece6a629f0ad7e8ad4523ed1f2b34f25a6f25f2a9dce394d1a5f7264d83c0951", "apply the output size outsz2560_a1_v1 (one word)"),
     "L17": ("libJit_a1_L17.so", "9a48fd4ae87c50e8c42346438ed04a4df994d443e75d7f1b38c4ba43cd3869b3", "put back the output size outsz2560_a1_v1"),
     # L19: the encoder side with the MP4 header heights (ogfile2560_hs_s_a1_v2: tkhd, stsd and Sony's PROF say 3840x2560). L20 puts back
-    # either version. N19 = the same without the heights (apply --no-meta).
+    # either version. N19 = the same without the heights (apply --no-meta). M19 = the same with 29.97p as well (apply --rate30), in L19's place: L19's
+    # places are M19's with the same bytes, and N19's are L19's. M20 therefore puts back any of the three, and it is the put back that the kit runs (L20 would leave
+    # M19's 29.97p places). L20 is kept as L19's own put back.
     "L19": ("libJit_a1_L19.so", "0bec97dfdc7cfa5608e9c40cd9300aba3e6d31e788f4e271ba4592cc2528f9ef", "apply the encoder-side design ogfile2560_hs_s_a1_v2 (101 + 4 sites, and the MP4 headers say 3840x2560: 2 more)"),
     "L20": ("libJit_a1_L20.so", "2dc3611195c79028fcd3aed3b70f5660912aeeedacfb99c860ab863caa3cce5b", "put back the encoder-side design ogfile2560_hs_s_a1_v2 (or v1)"),
     "N19": ("libJit_a1_N19.so", "bc1673bdf6f4ab47a74ecf8a35a6cdb07cf274685bf139801a849cdc97060ed2", "apply the encoder-side design ogfile2560_hs_s_a1_v1 (101 + 4 sites; the MP4 headers keep 3840x2160)"),
+    "M19": ("libJit_a1_M19.so", "712405e1be6eed3ce5085f7bdf43c28a0e5bd6cbc80ee59d9c7fe20e11ce7e16", "apply the encoder-side design ogfile2560_hs_s_a1_v3 (149 + 6 sites: 23.98p, 25p and 29.97p; the MP4 headers say 3840x2560)"),
+    "M20": ("libJit_a1_M20.so", "1a4e1b586492d278984819158642edc3861f0aef98647e8855134c4d2a8be40d", "put back the encoder side (ogfile2560_hs_s_a1_v3; it puts back v2's and v1's state as well)"),
     # I19/I20: XAVC S-I 4K at 3840x2560 (ogfilesi2560_a1_v1, the FX3 kit's I step on the A1's tables): the last encoder step of the apply.
+    # J19 = the same with 29.97p as well (apply --rate30), in I19's place; J20 puts back either (I19's places are J19's), and is the put back the kit runs.
     "I19": ("libJit_a1_I19.so", "af1822df93b230a6a89405862c9079628a0356fa3b2c5315bd3a05be0d40419e", "apply XAVC S-I 4K at 3840x2560: ogfilesi2560_a1_v1 (the S-I encoder request, 4 descriptors and their profiles: 16 + 1 sites)"),
     "I20": ("libJit_a1_I20.so", "e79a014d65ee50fd6d241ac0aead0e3f70b167d9d08a32b121335942f384e0a5", "put back XAVC S-I 4K: ogfilesi2560_a1_v1"),
+    "J19": ("libJit_a1_J19.so", "e426e678c10d84fe75cd6d5dd6e031101cba01b506ae8630e906046a95890d71", "apply XAVC S-I 4K at 3840x2560 with 29.97p as well: ogfilesi2560_a1_v2 (6 descriptors and their profiles: 24 + 1 sites)"),
+    "J20": ("libJit_a1_J20.so", "719dcc42fbabd7eb7eed58d563817481fe5e6fc0e0df1860779fc3725d6ff088", "put back XAVC S-I 4K (ogfilesi2560_a1_v2; it puts back v1's state as well)"),
+    # H19/H20: the encoder's entries of 59.94p and 50p (apply --rate60), one more step after M19 and J19. It writes none of the places of the other encoder
+    # steps, so it goes on last and comes off first.
+    "H19": ("libJit_a1_H19.so", "e1485739ba964731aeb895a181f508016d9e10f86e19d91d784694b4699bbc0a", "apply the encoder's entries of 59.94p and 50p at 3840x2560: ogfile2560r60_a1_v1 (22 descriptors and their profiles: 148 sites)"),
+    "H20": ("libJit_a1_H20.so", "5dc63aa2fdd561590d1074f401d76dd80b58f768f2c7dfb5d8384ae40154cbd8", "put back the encoder's entries of 59.94p and 50p: ogfile2560r60_a1_v1"),
     # The rear-screen steps (optional, on top of the open-gate state): S = the level 16/17 code with the screen words, C = the C3 preview routine
     # in appFw.so (levels 19/20 with MP_LIB appFw.so: the routine in the tail of appFw's first segment's last page, then one branch to it).
     "S16": ("libJit_a1_S16.so", "164ec2f45744384e4316f35922f5a1186c4fe84b1706d14c8cab08a0af39ca55", "apply the screen words lcdratio32_a1_v1 (a 4:3 rear screen and viewfinder show the picture at 3:2: the two picture-ratio constants and the frame rectangles, 14 words)"),
@@ -145,21 +168,23 @@ PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
 # What each step writes: its design file (tools/modding/designs), which the last lines compare the camera with, place by place; its name there; and
 # what record_state() calls the stored records that it leaves.
 DESIGNS = {"P16": "fhband_a1_v4", "L5": "ogsq_a1_v5", "R5": "ogh2880_a1_v5", "T5": "ogbb_a1_v5", "L16": "outsz2560_a1_v1",
-           "L19": "ogfile2560_hs_s_a1_v2", "N19": "ogfile2560_hs_s_a1_v1", "S16": "lcdratio32_a1_v1", "W16": "lcdfill_a1_v1"}
+           "L19": "ogfile2560_hs_s_a1_v2", "N19": "ogfile2560_hs_s_a1_v1", "M19": "ogfile2560_hs_s_a1_v3", "S16": "lcdratio32_a1_v1", "W16": "lcdfill_a1_v1"}
 STEP_NAMES = {"P16": "picture window of test 7", "L5": "sensor side", "R5": "sensor side, real rows", "T5": "sensor side of test 5",
-              "L16": "output size", "L19": "encoder side", "N19": "encoder side without the header heights", "S16": "screen and viewfinder", "W16": "3:2 rear screen"}
+              "L16": "output size", "L19": "encoder side", "N19": "encoder side without the header heights", "M19": "encoder side with 29.97p", "S16": "screen and viewfinder", "W16": "3:2 rear screen"}
 STEP_RECORDS = {"L5": "applied", "R5": "applied real rows / test 5", "T5": "applied real rows / test 5"}
-OPEN_GATE_PARTS = {"sensor side": ("L5", "R5"), "output size": ("L16",), "encoder side": ("L19", "N19")}
+OPEN_GATE_PARTS = {"sensor side": ("L5", "R5"), "output size": ("L16",), "encoder side": ("L19", "N19", "M19")}
 SAYS = what_it_says.camera(
     WRITE_STEPS, designs=lambda step: kit_design(DESIGNS[step]), names=STEP_NAMES, parts=OPEN_GATE_PARTS, records=STEP_RECORDS,
-    elsewhere=("I19", "I20", "C19", "C20"), elsewhere_words="XAVC S-I and the C3 preview", others=("R5", "T5", "P16"),
+    elsewhere=("I19", "I20", "J19", "J20", "H19", "H20", "C19", "C20"), elsewhere_words="XAVC S-I, 60p / 50p and the C3 preview", others=("R5", "T5", "P16"),
     switch_clears_log=True, own_stop=(0x42b1ba, 0x42b1ad), own_stop_from=0x42b39f, frames="r10", stamp=4,
-    preview=lambda: preview_words(), preview_steps=("S16", "W16"))
-LEVELS.update({k: {"L": 200, "S": 300, "C": 400, "N": 500, "I": 700, "R": 800, "W": 900, "T": 1100, "P": 1200}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
-# The sensor steps' libraries print the build id of their design; a step whose library prints another one does not count as done.
+    preview=lambda: preview_words(), preview_steps=("S16", "W16"), wider={"M19": "L19"}, wider_words="29.97p")
+LEVELS.update({k: {"L": 200, "S": 300, "C": 400, "N": 500, "I": 700, "R": 800, "W": 900, "T": 1100, "P": 1200, "M": 1300, "J": 1400, "H": 1500}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+# The libraries of the sensor steps, of the 29.97p steps and of the 59.94p one print the build id of their design; a step whose library prints another one
+# does not count as done.
 STEP_BUILD = {"L5": "6c2685449da33981b50a127941d4cd51", "R5": "d6643e155754303282cb3d6781ee162b", "T5": "dae5995b1417a1423377a6c87ce8aea3",
-              "P16": "063d87d3f859ca23b05d8a6434b68782"}
-STEP_BUILD.update({"L6": STEP_BUILD["L5"], "R6": STEP_BUILD["R5"], "T6": STEP_BUILD["T5"], "P17": STEP_BUILD["P16"]})
+              "P16": "063d87d3f859ca23b05d8a6434b68782", "M19": "ea6d4e4fc0dd36b9350d86b7003d8f7e", "J19": "0992ace09baffb43f69d07afca2975b9",
+              "H19": "ea4fa046330c098167a53699da0501b0"}
+STEP_BUILD.update({"L6": STEP_BUILD["L5"], "R6": STEP_BUILD["R5"], "T6": STEP_BUILD["T5"], "P17": STEP_BUILD["P16"], "M20": STEP_BUILD["M19"], "J20": STEP_BUILD["J19"], "H20": STEP_BUILD["H19"]})
 WHICH = "check"
 DESIGN_MODES = ("0x820", "0x2820", "0x8c0", "0x28c0")
 # The APS-C / Super 35 crop, by the columns of the register matrix: its movie modes (5: 4K at 24p, 25p and 30p; 6 and 7: HD) and its stills live view
@@ -176,7 +201,7 @@ def write_result(data):
     pick = lambda start: next((ln for ln in lines if ln.startswith(start)), None)
     outcome = ("UNDO INCOMPLETE" if pick("!! UNDO INCOMPLETE") or pick("UNDO INCOMPLETE") else "DONE" if pick("DONE: ") else "NOTHING TO DO" if pick("NOTHING TO DO") else
                "NOT DONE (everything put back)" if pick("NOT DONE: ") else "NOTHING WRITTEN" if any("nothing is written" in ln for ln in lines) else "UNKNOWN")
-    problems = [ln for ln in lines if ln.startswith("!!")]
+    problems = what_it_says.problem_lines(lines)
     variant = pick("the stored records are the ")
     m = re.search(r"^== level \d+: .*\(build ([0-9a-f]+)\)", text, re.M)
     build, want = m.group(1) if m else None, STEP_BUILD.get(WHICH)
@@ -542,7 +567,7 @@ def decode_pages(pages):
             live = [got[width * i + 4:width * (i + 1)] for i in range(len(rows))]
     # The sensor register shadow (what the camera sent last) against each column of that matrix. Kit 0.10 compares it with the matrix in the camera's
     # memory, if that is the file's everywhere but in those eight cells, else with the file's. The kits before it always took the file's: with the
-    # full open gate applied, column 1 (modes 0x7e0 and 0x7e2, a 1.125x crop at 60p and 30p, whose window is on as well) then came out ahead of column 2 by 81 to 79 of 100, and the
+    # full open gate applied, column 1 (modes 0x7e0 and 0x7e2, the 1.125x crop of 4K at 120p, whose window is on as well) then came out ahead of column 2 by 81 to 79 of 100, and the
     # window registers "as last sent" were missing (issue 4 of the A1 II kit's repository). The score against the file's matrix is kept beside it.
     shadow = [mem(a, 1) for a, _ in rows]
     if None not in shadow:
@@ -652,7 +677,7 @@ def run_helper(data):
     try:
         import emu_a1
     except Exception:
-        text = "a1read a1read_v5 %s for ILCE-1 4.00; read-only\n== file /proc/version\nLinux (simulated)\n\n== end 18 bytes\n== summary\nVERDICT READY (canned)\n== done\n" % WHICH
+        text = "a1read a1read_v6 %s for ILCE-1 4.00; read-only\n== file /proc/version\nLinux (simulated)\n\n== end 18 bytes\n== summary\nVERDICT READY (canned)\n== done\n" % WHICH
         return text.encode(), "canned"
     r, text = emu_a1.run(bytes(data))
     if r.bad:
@@ -700,6 +725,11 @@ def selftest(lib):
     f = r.get("result", {}).get("s3", {})
     if WHICH in WRITE_STEPS:
         check(f.get("ok") and r["result"]["header_ok"], "normal run: the step's result is read as DONE")
+        folder = lambda name, why: "== file %s\n\n!! read failed %d\n\n== end 0 bytes\n" % (name, why)
+        g = lambda extra: write_result(("readcheck 1 level %s\n%s== level\nDONE: every site holds the target bytes (apply)\n== done\n" % (WHICH[1:], extra)).encode())["s3"]["problem_lines"]
+        mine = ["!! the library printed build None, not this step's %s" % STEP_BUILD[WHICH]] if WHICH in STEP_BUILD else []
+        check(g(folder("/proc/driver/pcie/0", -21) + folder("/proc/driver/pcie/pcie_m1", -21)) == mine and len(g(folder("/proc/driver/pcie/0", -5))) == len(mine) + 1,
+              "a folder of /proc/driver/pcie that the step cannot read as a file is no problem line; any other failed read is one")
         if WHICH in STEP_BUILD:
             check(f.get("build") == STEP_BUILD[WHICH] and not f.get("build_problem"), "normal run: the library's build id is this step's (%s)" % STEP_BUILD[WHICH])
             g = write_result(b"readcheck 1 level 5\neuid 0\n== level 5: apply the 18 sites of x (build 0123) and the stored record\nDONE: every site holds the target bytes (apply)\n== done\n")["s3"]
@@ -750,7 +780,9 @@ def selftest(lib):
         g = check_result(what_it_says.read_out(["L19"], SAYS, expected()["cp_sites"], words=preview_words()["3:2"]).encode())["s3"]
         check(any_left(g, ["L5", "L16", "L19", "S16", "C19"]) is False and any_left(g, ["S16", "C19"]) is True and what_it_says.verdict(g, SAYS) == "mixed",
               "after a sleep and a press of C3 the screen's places are no sign that the open gate has stayed in place")
-        check(all(kit_design(DESIGNS[k])["build_id"] == STEP_BUILD[k] for k in STEP_BUILD if k in DESIGNS), "the design files that the last lines compare with are those of the sensor steps in this kit (build ids)")
+        check(all(kit_design(DESIGNS[k])["build_id"] == STEP_BUILD[k] for k in STEP_BUILD if k in DESIGNS) and kit_design("ogfilesi2560_a1_v2")["build_id"] == STEP_BUILD["J19"]
+              and kit_design("ogfile2560r60_a1_v1")["build_id"] == STEP_BUILD["H19"],
+              "the design files that the last lines compare with are those of the steps in this kit (build ids)")
         since = lambda state, crashes=0, **more: "\n".join(since_then({"restart": dict(more, state=state), "decoded": {"kept_log": {"crash_records": [{}] * crashes}}}) or ())
         check("BY ITSELF (" in since("restarted", 1) and "crash record below" in since("restarted", 1) and "clears the crash record" in since("restarted", switched_since=True)
               and not any("BY ITSELF (" in since(x) for x in ("switched off", "battery out", "gone")) and "started again" not in since("gone") and since_then({}) is None

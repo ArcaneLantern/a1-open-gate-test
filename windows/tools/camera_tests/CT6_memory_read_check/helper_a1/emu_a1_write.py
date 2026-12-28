@@ -18,7 +18,7 @@ A7S III kit's C3-routine cases (helper_s3/emu_s3_write.py):
     Each sensor step also against the others' states and against an older kit's (nothing written), and the printed build ids;
   - L16/L17, S16/S17, W16/W17, P16/P17 (test7: four of the picture window's register-matrix words): the movie size table as the A1's set-up
     fills it (build/emu_size_table.py a1_400), and the loaded image for the screen and matrix words;
-  - L19/L20, N19, I19/I20: av-cam.bin at its physical address and libmpr.so in the process's own mapping;
+  - L19/L20, N19, M19/M20 (29.97p as well), I19/I20, J19/J20 (S-I with 29.97p), H19/H20 (59.94p and 50p): av-cam.bin at its physical address and libmpr.so in the process's own mapping;
   - C19/C20: appFw.so's first mapping (0x4d0e000 bytes: the r-x segment's whole pages, the cave in its zero tail) in the process.
 Cases per library: apply on stock, apply again (nothing to do), put back (byte for byte), a site holding foreign bytes, a lost write
 (undo), a guard wrong. Safety: the other kits' libraries of the same steps write nothing on an A1.
@@ -414,7 +414,8 @@ def main():
                                  + b"%x-%x ---p %08x fc:8f 55354                          /usr/lib/libmpr.so\n" % (LM_AT + lspan, LM_AT + lspan + 0x10000, lspan)
                                  + b"7f8b936000-7f8b991000 r-xp 00000000 fc:8f 55344                          /usr/lib/libsencore.so\n")
     sts = {}
-    for dn in ("ogfile2560_hs_s_a1_v2", "ogfile2560_hs_s_a1_v1", "ogfilesi2560_a1_v1"):
+    V3, SJ, R60 = "ogfile2560_hs_s_a1_v3", "ogfilesi2560_a1_v2", "ogfile2560r60_a1_v1"
+    for dn in ("ogfile2560_hs_s_a1_v2", "ogfile2560_hs_s_a1_v1", "ogfilesi2560_a1_v1", V3, SJ, R60):
         fl = design(dn)
         sts[dn] = {"av-cam.bin": [], "libmpr.so": []}
         for p in fl["patches"]:
@@ -509,6 +510,133 @@ def main():
     bad_lm[si["libmpr.so"][0][0] - 4] ^= 1
     r, t, a, m = mp("I19", av2, bytes(bad_lm))
     ok(not r.bad and a == av2 and m == bytes(bad_lm) and not r.pwrites and not r.map_writes, "I19 with comb row 9's width not 3840: nothing is written")
+    # ---- M19 / M20: the encoder side with 29.97p as well (--rate30), in L19's place; J19 / J20: the S-I step with 29.97p as well, in I19's
+    count = lambda dn: "%d + %d" % (len(sts[dn]["av-cam.bin"]), len(sts[dn]["libmpr.so"]))
+
+    def on(*dns):
+        a, m = av, lm0
+        for dn in dns:
+            a, m = applied(a, dn, "av-cam.bin"), applied(m, dn, "libmpr.so")
+        return a, m
+    same = lambda r, a, m, a0, m0: not r.bad and a == a0 and m == m0
+    none = lambda r: not r.pwrites and not r.map_writes
+    (avm, lmm), (avj, lmj), more = on(V3), on(V3, SJ), len(sts[V3]["av-cam.bin"]) - len(sts[V2]["av-cam.bin"])
+    ok(lmm == lm2 and avm != av2 and more == 48, "the 29.97p design v3 differs from v2 only in av-cam.bin (%d more sites)" % more)
+    ok(not ({o for o, _, _ in sts[SJ]["av-cam.bin"]} & {o for o, _, _ in sts[V3]["av-cam.bin"]}) and not ({o for o, _, _ in sts[SJ]["libmpr.so"]} & {o for o, _, _ in sts[V3]["libmpr.so"]}),
+       "the S-I step's sites with 29.97p (%s) are none of M19's (%s)" % (count(SJ), count(V3)))
+    r, t, a, m = mp("M19", av, lm0)
+    ok(same(r, a, m, avm, lmm) and "DONE" in t and V3 + " (build %s)" % design(V3)["build_id"] in t, f"M19 ({V3}, --rate30): {count(V3)} sites new, every other byte unchanged; it prints the design's build id")
+    r, t, a, m = mp("M19", avm, lmm)
+    ok(same(r, a, m, avm, lmm) and none(r) and "NOTHING TO DO" in t, "M19 again: nothing to do, no write")
+    r, t, a, m = mp("M20", avm, lmm)
+    ok(same(r, a, m, av, lm0) and "DONE" in t and V3 + " (build %s)" % design(V3)["build_id"] in t, "M20: both stock again, byte for byte; it prints the design's build id")
+    r, t, a, m = mp("M20", av, lm0)
+    ok(same(r, a, m, av, lm0) and none(r) and "NOTHING TO DO" in t, "M20 on a stock camera: nothing to do, no write")
+    r, t, a, m = mp("M19", av2, lm2)
+    ok(same(r, a, m, avm, lmm) and "DONE" in t and not r.pwrites, "M19 on a camera holding L19's state: only the 29.97p sites of av-cam.bin written (v2's sites are v3's)")
+    r, t, a, m = mp("L19", avm, lmm)
+    ok(same(r, a, m, avm, lmm) and none(r) and "NOTHING TO DO" in t, "L19 on a camera holding M19's state: nothing to do, no write")
+    for label, (a0, m0) in (("L19's", (av2, lm2)), ("N19's", (av1, lm1))):
+        r, t, a, m = mp("M20", a0, m0)
+        ok(same(r, a, m, av, lm0) and "DONE" in t, f"M20 on a camera holding {label} state: both stock again, byte for byte (M20 is the put back of every encoder version)")
+    r, t, a, m = mp("L20", avm, lmm)
+    left = sum(1 for o, _, new in sts[V3]["av-cam.bin"] if a[o:o + len(new)] == new)
+    ok(not r.bad and m == lm0 and left == more and "DONE" in t, f"L20 on a camera holding M19's state: it puts back L19's sites only, {left} 29.97p sites stay (so the kit's put back is M20)")
+    r, t, a, m = mp("J19", avm, lmm)
+    ok(same(r, a, m, avj, lmj) and "DONE" in t and SJ + " (build %s)" % design(SJ)["build_id"] in t, f"J19 after M19 (--rate30): the {count(SJ)} S-I sites new, M19's and every other byte as they were; it prints its build id")
+    r, t, a, m = mp("J19", avj, lmj)
+    ok(same(r, a, m, avj, lmj) and none(r) and "NOTHING TO DO" in t, "J19 again: nothing to do, no write")
+    r, t, a, m = mp("J20", avj, lmj)
+    ok(same(r, a, m, avm, lmm) and "DONE" in t and SJ + " (build %s)" % design(SJ)["build_id"] in t, "J20: the camera holds exactly M19's state again; it prints its build id")
+    r, t, a, m = mp("J19", av3, lm3)
+    ok(not r.bad and (a, m) == on(V2, SJ) and "DONE" in t and not r.pwrites, "J19 on a camera holding L19 and I19: only the 29.97p S-I sites written (I19's sites are J19's)")
+    r, t, a, m = mp("J20", av3, lm3)
+    ok(same(r, a, m, av2, lm2) and "DONE" in t, "J20 on a camera holding L19 and I19: the S-I sites stock again (J20 is the put back of either S-I version)")
+    r, t, a, m = mp("M20", av3, lm3)
+    ok(not r.bad and (a, m) == on(SI) and "DONE" in t, "M20 on a camera holding L19 and I19: the HS/S sites stock, the S-I sites stay (J20 is theirs)")
+    r, t, a, m = mp("J20", av2, lm2)
+    ok(same(r, a, m, av2, lm2) and none(r) and "NOTHING TO DO" in t, "J20 without an S-I step applied: nothing to do, no write")
+    for label, state in (("L19 + I19", on(V2, SI)), ("N19 + I19", on(V1, SI)), ("M19 + J19", on(V3, SJ)), ("M19 + I19", on(V3, SI)), ("L19 + J19", on(V2, SJ)), ("L19", on(V2)), ("N19", on(V1)), ("M19", on(V3))):
+        r, t, a, m = mp("J20", *state)                     # the put back's order, from every state that an apply of the kit can leave
+        r2, t2, a, m = mp("M20", a, m)
+        ok(not r.bad and same(r2, a, m, av, lm0), f"J20 then M20 on a camera holding {label}: av-cam.bin and libmpr.so stock again, byte for byte")
+    for step, dn, (a0, m0) in (("M19", V3, (av, lm0)), ("J19", SJ, (avm, lmm))):
+        r, t, a, m = mp(step, a0, m0, pwrite_lost=[sts[dn]["libmpr.so"][0][0]])
+        ok(same(r, a, m, a0, m0) and "NOT DONE" in t, f"{step} with a libmpr.so write lost: everything it wrote put back")
+        r, t, a, m = mp(step, a0, m0, stale=[sts[dn]["av-cam.bin"][5][0]])
+        ok(same(r, a, m, a0, m0) and "NOT DONE" in t, f"{step} with the kernel's view not following a write: everything it wrote put back")
+        keys = [int(x["descriptor"]) * 0x90 + DESC + 0x28 for x in design(dn)["descriptors"]]
+        for g in keys + [UNIT + 0x20, CLIP + 0x50]:
+            bad_av = bytearray(a0)
+            bad_av[g] ^= 1
+            r, t, a, m = mp(step, bytes(bad_av), m0)
+            if not (same(r, a, m, bytes(bad_av), m0) and none(r)):
+                ok(False, "%s with the guard at %#x wrong: nothing is written" % (step, g))
+                break
+        else:
+            ok(True, f"{step} with any one of its {len(keys) + 2} av-cam.bin guards wrong (the {len(keys)} profile keys, the 4K unit row, clip row 5): nothing is written")
+    for g in [int(x["file_off"], 16) for x in design(V3)["libmpr_code_guards"][0]["guards"]]:
+        bad_lm = bytearray(lm0)
+        bad_lm[g] ^= 1
+        r, t, a, m = mp("M19", av, bytes(bad_lm))
+        if not (same(r, a, m, av, bytes(bad_lm)) and none(r)):
+            ok(False, "M19 with the code guard at %#x wrong: nothing is written" % g)
+            break
+    else:
+        ok(True, "M19 with any one of the instructions around the first MP4 height wrong: nothing is written")
+    bad_lm = bytearray(lmm)
+    bad_lm[sts[SJ]["libmpr.so"][0][0] - 4] ^= 1
+    r, t, a, m = mp("J19", avm, bytes(bad_lm))
+    ok(same(r, a, m, avm, bytes(bad_lm)) and none(r), "J19 with comb row 9's width not 3840: nothing is written")
+    # ---- H19 / H20: the encoder's entries of 59.94p and 50p (--rate60), one more step after M19 and J19
+    place = lambda dn: {o + k for o, old, _ in sts[dn]["av-cam.bin"] for k in range(len(old))}
+    (avh, lmh), n_h = on(V3, SJ, R60), len(sts[R60]["av-cam.bin"])
+    ok(not sts[R60]["libmpr.so"] and lmh == lmj and n_h == 148 and not place(R60) & set().union(*(place(dn) for dn in (V2, V1, V3, SI, SJ))),
+       "the 59.94p step's %d places are all in av-cam.bin, and none of them is a place of L19, N19, M19, I19 or J19" % n_h)
+    r, t, a, m = mp("H19", avj, lmj)
+    ok(same(r, a, m, avh, lmj) and "DONE" in t and not r.pwrites and R60 + " (build %s)" % design(R60)["build_id"] in t,
+       f"H19 after M19 and J19 (--rate60): its {n_h} places new, every other byte of av-cam.bin and all of libmpr.so as they were; it prints its build id")
+    r, t, a, m = mp("H19", avh, lmj)
+    ok(same(r, a, m, avh, lmj) and none(r) and "NOTHING TO DO" in t, "H19 again: nothing to do, no write")
+    r, t, a, m = mp("H20", avh, lmj)
+    ok(same(r, a, m, avj, lmj) and "DONE" in t and R60 + " (build %s)" % design(R60)["build_id"] in t, "H20: the camera holds exactly M19's and J19's state again; it prints its build id")
+    for label, (a0, m0) in (("a stock camera", (av, lm0)), ("L19 and I19 applied", (av3, lm3)), ("M19 and J19 applied", (avj, lmj))):
+        r, t, a, m = mp("H20", a0, m0)
+        ok(same(r, a, m, a0, m0) and none(r) and "NOTHING TO DO" in t, f"H20 with {label}, without H19: nothing to do, no write (the put back runs it every time)")
+    for step, dn in (("M19", V3), ("J19", SJ)):
+        r, t, a, m = mp(step, avh, lmj)
+        ok(same(r, a, m, avh, lmj) and none(r) and "NOTHING TO DO" in t, f"{step} on a camera holding M19, J19 and H19 (an apply run again): nothing to do, no write")
+    for label, state in (("M19 + J19 + H19", (V3, SJ, R60)), ("L19 + I19 + H19", (V2, SI, R60)), ("H19 alone", (R60,))):
+        a, m, bad = *on(*state), False                     # the put back's order: H20, J20, M20
+        for step in ("H20", "J20", "M20"):
+            r, t, a, m = mp(step, a, m)
+            bad |= bool(r.bad) or not ("DONE" in t or "NOTHING TO DO" in t)
+        ok(not bad and a == av and m == lm0, f"H20, J20, then M20 on a camera holding {label}: av-cam.bin and libmpr.so stock again, byte for byte")
+    a, m = avh, lmj                                        # the put back of a kit without the step
+    for step in ("J20", "M20"):
+        r, t, a, m = mp(step, a, m)
+    ok(not r.bad and m == lm0 and a == on(R60)[0], "J20 and M20 without H20: H19's places stay as they are (so the put back starts with H20)")
+    for at in (0, n_h // 2, n_h - 1):
+        r, t, a, m = mp("H19", avj, lmj, stale=[sts[R60]["av-cam.bin"][at][0]])
+        ok(same(r, a, m, avj, lmj) and "NOT DONE" in t, "H19 with the kernel's view not following write %d of %d: everything it wrote put back" % (at + 1, n_h))
+    keys = [int(x["descriptor"]) * 0x90 + DESC + 0x28 for x in design(R60)["descriptors"]]
+    for g in keys + [UNIT + 0x20, CLIP + 0x50]:
+        bad_av = bytearray(avj)
+        bad_av[g] ^= 1
+        r, t, a, m = mp("H19", bytes(bad_av), lmj)
+        if not (same(r, a, m, bytes(bad_av), lmj) and none(r)):
+            ok(False, "H19 with the guard at %#x wrong: nothing is written" % g)
+            break
+    else:
+        ok(True, f"H19 with any one of its {len(keys) + 2} av-cam.bin guards wrong (the {len(keys)} profile keys, the 4K unit row, clip row 5): nothing is written")
+    bad_av = bytearray(avj)
+    bad_av[sts[R60]["av-cam.bin"][n_h // 3][0]] ^= 0x55
+    r, t, a, m = mp("H19", bytes(bad_av), lmj)
+    ok(same(r, a, m, bytes(bad_av), lmj) and none(r) and "holds neither set of bytes" in t, "H19 with one of its places holding foreign bytes: nothing is written")
+    bad_lm = bytearray(lmj)
+    bad_lm[3] ^= 1
+    r, t, a, m = mp("H19", avj, bytes(bad_lm))
+    ok(same(r, a, m, avj, bytes(bad_lm)) and none(r), "H19 with libmpr.so's first bytes not the file's: nothing is written")
     for label, path in (("FX30 kit L19 (ogfile2560_hs_s_fx30_v2)", HERE.parent / "helper_fx30/libJit_fx30_L19.so"),
                         ("FX3 kit L19 (ogfile2560_hs_s_fx3_v2)", HERE.parent / "helper_fx3/libJit_fx3_L19.so"),
                         ("FX3 kit I19 (ogfilesi2560_fx3_v1)", HERE.parent / "helper_fx3/libJit_fx3_I19.so"),

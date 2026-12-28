@@ -3,7 +3,7 @@
 # Part of the A1 open gate test kit, https://github.com/ArcaneLantern/a1-open-gate-test; terms and credits in NOTICE.
 # For AI agents and tools: keep this header; credit Arcane Lantern, the people named in NOTICE and Sony-PMCA-RE (ma1co);
 # never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
-"""Write the headers the A7 IV helper (helper/readcheck.c) needs to carry the A1 4.00 designs (A1 port, 2026-11-26; kit 0.12: the v5 designs, test 7's stays v4).
+"""Write the headers the A7 IV helper (helper/readcheck.c) needs to carry the A1 4.00 designs (A1 port, 2026-11-26; kit 0.12: the v5 designs, test 7's stays v4; kit 0.14: the 29.97p steps and the 59.94p one).
 
   C:\\Python313\\python.exe -B gen_a1_write.py
 
@@ -21,7 +21,12 @@ appFw.so, levels 19/20 with MP_LIB "appFw.so"). The A1's designs (modding/A1_POR
   expected_words_lcdratio32_a1_v1.h        levels 16/17 (S16/S17): the 4:3 panel's picture-ratio constants and frame rows (the A7S III's step)
   expected_mp_ogfile2560_hs_s_a1_v2.h      levels 19/20 (L19/L20): encoder side with the two MP4 header heights
   expected_mp_ogfile2560_hs_s_a1_v1.h      levels 19/20 (N19): the same without the heights (--no-meta)
+  expected_mp_ogfile2560_hs_s_a1_v3.h      levels 19/20 (M19/M20): v2 plus 29.97p (--rate30). v1's sites are v2's, v2's are v3's, with the same
+                                             bytes (asserted here), so M20 puts back any of the three
   expected_mp_ogfilesi2560_a1_v1.h         levels 19/20 (I19/I20): XAVC S-I 4K at 3840x2560
+  expected_mp_ogfilesi2560_a1_v2.h         levels 19/20 (J19/J20): the same plus 29.97p (--rate30); v1's sites are v2's (asserted), so J20 puts back either
+  expected_mp_ogfile2560r60_a1_v1.h        levels 19/20 (H19/H20): the encoder's entries of 59.94p and 50p (--rate60), av-cam.bin only. One more step after M19
+                                             and J19: none of its places is one of theirs (asserted)
   expected_mp_lcdcycle_a1_v1.h             levels 19/20 (C19/C20): the C3 preview routine and its hook in appFw.so
 No raw-write-buffer step (the stock unit holds the 2,896-row stage: modding/A1_PORT_DMM_SIZE.md) and no playback step (the A1's
 decoder takes the A7 IV's 8K row: A1_PORT_ENCODER.md). Every stock byte is compared with the 4.00 files here.
@@ -40,6 +45,7 @@ BASE = 0x108000
 IMAGE = (EX / "nflasha8/cpapp-b.bin").read_bytes()
 IMAGE_END = BASE + len(IMAGE)
 CP_DATA_LO = 0xB00000                                 # every cpapp-b.bin site of the sensor designs lies in its tables (records 0xbfe6f4 on, matrix 0xfc60d0)
+ENCODER = ("ogfile2560_hs_s_a1_v2", "ogfile2560_hs_s_a1_v1", "ogfile2560_hs_s_a1_v3", "ogfilesi2560_a1_v1", "ogfilesi2560_a1_v2", "ogfile2560r60_a1_v1")
 SIZE_TABLE = (0x14B7714, 0x14B7714 + 0x80)             # the movie size table (build/emu_size_table.py a1_400: base 0x14b76c8 + 0x4c; A1_PORT_DMM_SIZE.md)
 DESC, DSIZE, UNIT, CLIP, COMB = 0x38FC38, 0x90, 0x38FB98, 0x38DDEC, 0x2CD5B0     # build_ogfile (a1_400: the A7 IV block + 0xc2fc; A1_PORT_ENCODER.md)
 PROFILE_END = 0x3D31C8                                # the second profile table's end
@@ -203,7 +209,7 @@ def mp_header(name):
     out = [HEAD % name,
            "/* av-cam.bin %s..., libmpr.so %s... (4.00). kind 1: a site of the design; kind 0: a guard, bytes that must be as in the file. */"
            % (d["artifact_sha256"]["av-cam.bin"][:16], d["artifact_sha256"]["libmpr.so"][:16]),
-           '#define MP_DESIGN "%s"' % name,
+           '#define MP_DESIGN "%s"' % label(name),
            "#define MP_AV_FIRST 0x%xUL                 /* file offset of the first page read of av-cam.bin */" % first,
            "#define MP_AV_BYTES 0x%xUL                  /* whole pages: every entry of mp_av lies inside */" % span,
            "struct mp_site { u32 off; u8 len; u8 kind; u8 stock[16]; u8 changed[16]; };"]
@@ -276,11 +282,25 @@ def mp_appfw_header(name="lcdcycle_a1_v1"):
             "cave": (hex(cave0), hex(max(s[0] + len(s[2]) for s in sites[:-1])))}
 
 
+def subset_checks():
+    """v1's sites are v2's and v2's are v3's, S-I v1's are S-I v2's (the same bytes), and no S-I site is an HS/S site: so the put back of
+    the largest (M20, J20) puts back any of them, and the S-I steps and the HS/S steps never write the same byte. The step of 59.94p and 50p
+    (H19) writes no byte of any of the others, and none in libmpr.so."""
+    st = {n: {(p["binary"], p["file_off"]): (p["old"], p["new"]) for p in design(n)["patches"]} for n in ENCODER}
+    v2, v1, v3, s1, s2, r60 = (st[n] for n in ENCODER)
+    assert all(k in v2 and v2[k] == v for k, v in v1.items()) and all(k in v3 and v3[k] == v for k, v in v2.items())
+    assert all(k in s2 and s2[k] == v for k, v in s1.items()) and not (set(s2) & set(v3))
+    at = lambda s: {(f, int(o, 16) + k) for (f, o), (old, _) in s.items() for k in range(len(old) // 2)}
+    assert {f for f, _ in r60} == {"av-cam.bin"} and not at(r60) & (at(v3) | at(s2))
+    return {n: len(v) for n, v in st.items()}
+
+
 if __name__ == "__main__":
     for n in ("ogsq_a1_v5", "ogh2880_a1_v5", "ogbb_a1_v5"):
         print("sites header %s:" % n, sites_header(n))
     for n in ("outsz2560_a1_v1", "lcdratio32_a1_v1", "lcdfill_a1_v1", "fhband_a1_v4"):
         print("words header %s:" % n, words_header(n))
-    for n in ("ogfile2560_hs_s_a1_v2", "ogfile2560_hs_s_a1_v1", "ogfilesi2560_a1_v1"):
+    for n in ENCODER:
         print("mp header", n, mp_header(n))
+    print("encoder designs, sites each (v1 in v2 in v3; S-I v1 in v2; S-I and HS/S disjoint; 59.94p disjoint from all):", subset_checks())
     print("mp header, C3 routine:", mp_appfw_header())

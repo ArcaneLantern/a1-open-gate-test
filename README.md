@@ -1,25 +1,62 @@
-# Sony A1 (ILCE-1) open gate test kit 0.13 — firmware 4.00
+# Sony A1 (ILCE-1) open gate test kit 0.14 — firmware 4.00
 
-**A test kit: nobody has seen its 3:2 picture on an A1 yet.** On 27 December 2026 an A1 took the whole open gate of kit 0.12, recorded in 3840 x 2560 and
-did not restart. So the 3840 x 2560 output, the encoder, the screen and C3 work on an A1. But that camera was in its **APS-C / Super 35 crop**, which the
-open gate is not set up for: the clip is the normal 16:9 picture, stretched. What is still open is the sensor side, the full 3:2 height in full frame. It was
-built from the A1's own firmware 4.00 files and checked in emulation only. The kit is for people who accept that.
+**It records the whole 3:2 picture.** On 28 December 2026 an A1 made a clean **3840 x 2560 clip of the whole 3:2 sensor** with kit 0.13, in full frame and
+without a restart (rrm30008, [issue 2](https://github.com/ArcaneLantern/a1-open-gate-test/issues/2)). Next to a stock clip of the same scene it shows about
+200 more rows above and 200 more below, at the same scale, with the same colours and without bands. An A1 II, which has the same sensor, had recorded with
+the same values two days before, and has since made a clean clip of three minutes (jacky5ting-ops, [issue 4](https://github.com/ArcaneLantern/a1ii-open-gate-test/issues/4) of the A1 II kit).
 
-**The same open gate records clean on an A1 II**, which has the same sensor: on 26 December 2026 it made two 3840 x 2560 clips with the sensor values
-of this kit, in two separate runs, without a restart, and without the blue cast and the bands of the versions before (jacky5ting-ops,
-[issue 4](https://github.com/ArcaneLantern/a1ii-open-gate-test/issues/4) of the A1 II kit). So if you have an A1 on firmware 4.00, this is the version to
-try.
+Kit 0.14 has the same open gate, byte for byte, and new options beside it: **[30p, 60p and 50p](#30p-60p-and-50p)**. It is still a test kit: one A1 has recorded the whole
+picture so far, for nine seconds, in one mode. [What nobody has tried yet](#what-to-test-next) is listed below. The kit is for people who accept that.
 
-What it aims for: a true **3840 x 2560 (3:2) recording of the whole sensor** in XAVC HS 4K, XAVC S 4K and XAVC S-I 4K at 24p (23.98p), or
-25p on a PAL camera, the live view shown at 3:2, and **C3 cycling an anamorphic de-squeeze preview** (3:2, 2:1, 2.25:1, 2.4:1).
+What it does: a true **3840 x 2560 (3:2) recording of the whole sensor** at 24p (23.98p) in XAVC HS 4K, XAVC S 4K and XAVC S-I 4K, or on a PAL camera at 25p
+in XAVC S 4K and XAVC S-I 4K, the live view shown at 3:2, and **C3 cycling an anamorphic de-squeeze preview** (3:2, 2:1, 2.25:1, 2.4:1).
 
 Everything is written into the running camera's **memory** over USB. Nothing is written to the firmware or to the settings. A cold boot
 (battery out for 10 seconds) returns the camera to stock.
 
-## Right now: run `open_gate_apply` and send us a short clip
+## Right now: run `open_gate_apply` and record
 
 Two settings first: **[APS-C S35 Shooting: Off](#keep-the-aps-c-crop-off)** and [power saving off](#keep-the-camera-awake). In Movie, watch the picture for
-15 to 20 seconds before you press REC. No test has to come first.
+15 to 20 seconds before you press REC. No test has to come first. Then tell us how it went.
+
+## 30p, 60p and 50p
+
+**Two launchers beside the plain open gate. Neither has run on a camera yet.** hehemetaball-stack asked for 30p ([issue 3](https://github.com/ArcaneLantern/a1-open-gate-test/issues/3)), jacky5ting-ops for 60p ([issue 4](https://github.com/ArcaneLantern/a1ii-open-gate-test/issues/4) of the A1 II kit).
+
+| Launcher | What it adds to 24p and 25p | Where the camera has it |
+|---|---|---|
+| `open_gate_apply_rate30` | 30p (29.97p) | XAVC S 4K and XAVC S-I 4K |
+| `open_gate_apply_rate60` | 60p (59.94p), on a PAL camera 50p, and 30p | XAVC S 4K and XAVC S-I 4K; for 60p and 50p also XAVC HS 4K, but only with a **4:2:0 10bit** record setting |
+
+1. Run the plain `open_gate_apply` first, and see that 24p works on your camera (25p on a PAL camera, which doesn't need the 30p option).
+2. Then run one of the two. If the plain open gate is still in place, it only adds what is missing.
+3. Set the format and the frame rate, watch the picture for 15 to 20 seconds, and only then record.
+
+**At 60p and 50p, don't use XAVC HS 4K with a 4:2:2 10bit setting.** For the taller picture its encoder would need more memory than the camera sets aside. The kit leaves that
+setting alone, so it does not record correctly while an open gate is applied.
+
+Only the encoder side is different. For 60p the camera reads the sensor just as it does for 30p. The sensor step already covers that, and the taller read-out has enough time even at 60p. The
+camera's encoder tables have entries of their own for each frame rate, and these options change those too: 56 more places for 30p, and another 148 for 60p and 50p. Each one is read back
+from the camera when it is written. The closing check does not look at them, and says so. `open_gate_putback` puts back whichever you applied.
+
+Whether the rest of the camera keeps up with 60 taller pictures a second is what a first run has to show. So please play the clip back on a computer, and look for repeated
+pictures and for a clip that is shorter or longer than the time you recorded.
+
+## What to test next
+
+What would help most, in this order:
+
+1. **Autofocus:** a clip with AF-C on something that moves. Then one with SteadyShot on.
+2. **[30p or 60p](#30p-60p-and-50p)** (50p on a PAL camera), once 24p has worked on your camera.
+3. **A longer take:** 2 to 3 minutes, later more.
+4. **The other modes:** XAVC S 4K, XAVC S-I 4K, and 25p on a PAL camera.
+5. The C3 preview, and playback of ONE clip on the camera.
+
+On an A1 II these came out clean with kit 5.5: XAVC S-I 4K at 24p, a take of three minutes, and a clip with SteadyShot on. Autofocus with a native lens is open there too.
+
+**One known spot.** The first clip has a single magenta dot of 3 to 4 pixels, which stays in the same place from beginning to end. The stock clip of the same
+scene does not have it. Most likely it is a faulty pixel of that one sensor: the camera corrects those by lists made for its own 16:9 picture, and can
+miss one in the taller picture. If you see such dots, please send a short clip of a plain wall, stock and open gate.
 
 ## Keep the APS-C crop off
 
@@ -39,9 +76,22 @@ picture than the camera then sends. So before you apply, set in the camera's men
 
 If the camera went to sleep all the same, or was switched off: unplug USB, take the battery out for 10 seconds, switch on, and apply again.
 
-## What kit 0.13 changes
+## What kit 0.14 changes
 
-The open gate itself does not change: the same values and the same program files as in kit 0.12.
+The open gate itself does not change: the same values and the same program files as in kits 0.12 and 0.13.
+
+- **30p, 60p and 50p, as options of their own** ([above](#30p-60p-and-50p)): `open_gate_apply_rate30` and `open_gate_apply_rate60`.
+- **One put back for all.** `open_gate_putback` puts the encoder side back to stock, whichever you applied.
+- **The closing check goes with them.** After one of these options it asks for that frame rate, says so if the clip was made at 24p after all, and names the places that it does
+  not look at.
+- **An apply that was not confirmed says so at the end.** If the closing check could not run or did not finish, the last lines now say *APPLIED, BUT NOT CONFIRMED*. The exit code is then 3, and
+  also when the check found that something was missing. Both used to end with 0, like a run that went well. A report by jacky5ting-ops from an A1 II showed how easy that is to miss.
+- **Ten lines less in the report of every step.** `!! read failed -21` was never a fault: ten names in a list of the camera's files are folders, and a folder can't be read as a file.
+  jacky5ting-ops asked about them.
+- **The read-only check looks at other encoder entries** to tell that the camera runs the 4.00 software. One of the four it had used is a 60p entry, which the new option changes.
+- **25p on a PAL camera:** the texts now say that it is in XAVC S 4K and XAVC S-I 4K. XAVC HS 4K has no 25p.
+
+## What kit 0.13 changed
 
 - **"In place" now means all of it.** The closing check and `dump_info` compare every place they look at with what your run wrote: on the camera core,
   on the encoder side and for the screen. They give the numbers, for example *sensor side (L5) 22 of 22 places*, and name what does not match. Before,
@@ -66,7 +116,7 @@ picture of the same camera broke up and it restarted, twice (jacky5ting-ops, [is
 of the A1 II kit). Between the two we had changed the first row of the sensor's window, the margins around the picture and some of the picture
 settings. So these runs cannot say which of the changes restarts the camera, and making them all at once was a mistake of ours. Kit 0.12 took kit
 0.8's open gate again and moved only the window's first row, from 83 to 87, with the settings that name this row. With these values the A1 II records
-clean.
+clean, and an A1 does too.
 
 **Why the first row.** In this read-out setting a window starts on a step of 8 sensor rows: every one of Sony's own movie windows starts 7 rows after
 a multiple of 8, and the camera's focus magnifier rounds its position to 8 rows. Row 83 is four rows off that step, and the fine bands in the blue
@@ -83,8 +133,7 @@ Since kit 0.11 test 7 moves the picture by 120 rows, four times 30, so that the 
 although the new frame has 6. And the settings for RAW output over HDMI, which ordinary recording does not use, leave empty what the camera leaves
 empty (since kit 0.11).
 
-All of this is worked out from the camera's own firmware 4.00 files and checked in emulation. **On an A1 nobody has seen it at work yet:** the one that took
-it was in the crop, which has a sensor set-up of its own.
+All of this was worked out from the camera's own firmware 4.00 files and checked in emulation. Since 28 December an A1 has recorded with it.
 
 **The report.** `dump_info` compares the sensor's registers with the table in the camera's memory, and shows the comparison with Sony's own table
 beside it (kit 0.10). It names no time for a restart when the camera's clock can have gone round, which it does after 36 minutes. And it now says
@@ -100,7 +149,8 @@ found the first and the last of these on an A1 II.
 | 30 November | the ladder test: the normal-size picture taken 0 and then 16 rows lower | 0 rows lower ran; 16 rows lower restarted the camera. The sensor was sending its 16:9 band and nothing more |
 | 17 December | the whole open gate of the 29 November kit | all six steps DONE; the camera restarted two seconds after the closing check had ended, so the kit did not see it |
 | 17 December | the ladder again, 0 rows lower | **ran for more than 200 seconds. The kit said that this had restarted the camera, and that was wrong**: it had found the older restart in the camera's log. Fixed in kit 0.8 |
-| 27 December | **kit 0.12, `open_gate_apply`**, two runs ([issue 2](https://github.com/ArcaneLantern/a1-open-gate-test/issues/2)) | all six steps DONE; **recorded in 3840 x 2560, no restart**, C3 cycled the preview. The picture was the normal 16:9 one, stretched: the camera was in its APS-C / Super 35 crop |
+| 27 December | kit 0.12, `open_gate_apply` | all six steps DONE; recorded in 3840 x 2560, no restart, C3 cycled the preview. The picture was the normal 16:9 one, stretched: the camera was in its APS-C / Super 35 crop |
+| 28 December | **kit 0.13, `open_gate_apply`** (rrm30008, [issue 2](https://github.com/ArcaneLantern/a1-open-gate-test/issues/2)) | all six steps DONE; **a clean 3840 x 2560 clip of the whole 3:2 picture** (XAVC HS 4K, 23.98p, 10-bit 4:2:2, 9 seconds), **no restart**; every place still in its place afterwards |
 
 ## Requirements
 
@@ -137,7 +187,7 @@ after that worked.
 ## Order of work
 
 1. **A stock clip to compare with.** Put the camera on a tripod in front of a scene with clear detail along the top and the bottom edge.
-   Movie, XAVC HS 4K at 24p (25p on PAL), SteadyShot Off, APS-C S35 Shooting Off, manual focus. Record 5 seconds. From here on, do not move the camera and do not
+   Movie, XAVC HS 4K at 24p (on a PAL camera XAVC S 4K at 25p), SteadyShot Off, APS-C S35 Shooting Off, manual focus. Record 5 seconds. From here on, do not move the camera and do not
    touch the focus or the zoom.
 2. **`open_gate_apply`.** Set Still, cold boot (battery out for 10 seconds), connect USB and run it. It asks for the firmware version and a
    typed YES, checks the camera first and writes nothing unless that check says `VERDICT READY`. It applies the whole state in one USB
@@ -159,15 +209,15 @@ after that worked.
 5. `open_gate_putback` (or a cold boot) returns to stock. Press C3 until the preview is back at 3:2 before putting the screen steps back.
 
 `check_readonly` only reads. Every launcher that applies something runs the same check by itself, so you only need it to see whether your
-camera is on the right firmware, or how much of the open gate is in place (its last lines, **WHAT THIS SAYS**). Three more launchers are for
-later: `open_gate_apply_no_screen`, `open_gate_apply_real_rows` (the first scaler keeps all 2,880 rows; only after the plain apply has
+camera is on the right firmware, or how much of the open gate is in place (its last lines, **WHAT THIS SAYS**). Five more launchers are for
+later: `open_gate_apply_rate30` and `open_gate_apply_rate60` ([30p, 60p and 50p](#30p-60p-and-50p)), `open_gate_apply_no_screen`, `open_gate_apply_real_rows` (the first scaler keeps all 2,880 rows; only after the plain apply has
 worked) and `open_gate_apply_no_meta` (the MP4 headers stay at 3840 x 2160).
 
 ### The closing Movie check
 
 Every apply and every test ends with one more USB session that **only reads**. The script asks you to:
 
-1. unplug the cable and set **Movie** at 4K 24p (25p on PAL), APS-C S35 Shooting Off,
+1. unplug the cable and set **Movie** at 4K 24p (25p on PAL; after `open_gate_apply_rate30` 30p; after `open_gate_apply_rate60` 60p, or 50p on PAL), APS-C S35 Shooting Off,
 2. watch the screen for 15 seconds, and only then record a clip of 3 to 5 seconds,
 3. plug the cable in again, still in Movie, without switching the camera off or letting it go to sleep.
 
@@ -175,6 +225,10 @@ It then says whether **everything** is still in place, step by step, or what is 
 written, what the sensor's window registers hold, and what the panels report. It is always on now because a restart on this camera takes
 about 3 seconds and is easy to miss: an odd or dark picture for a moment, then a normal one, which is the stock camera again. Once the kit
 works on your camera you can leave the check out with `--no-movie-session` (in the window: *Skip the closing Movie check*).
+
+**If the last lines say *APPLIED, BUT NOT CONFIRMED*,** the check could not run or did not finish. Nothing is lost: leave the camera on, plug USB in and run `dump_info`. Its last lines say
+whether everything is in place. (The exit code of an apply: 0 when every step is done and the closing check, if there is one, found everything in place; 1 when the run stopped before that; 3 when
+the steps are applied, but the closing check found something else or did not finish.)
 
 The script waits for your unplug and counts only a cable that has been out for 8 seconds. A camera that restarts by itself leaves USB and
 comes back too. If that takes 8 seconds or more, it looks like your unplug, and the check says which of the two it was.
@@ -219,15 +273,18 @@ the open gate is still in its memory: `dump_info` tells you.
   with every write launcher as a button, two boxes (*Replug between steps*, *Skip the closing Movie check*), the extra options, Self-test
   and Dry run. It runs the same script as the launchers and asks its questions in dialogs; on macOS and Linux it asks for your password
   once per run. It needs a Python with Tk (python.org's installer has it). Not run with a camera yet; more in `desktop/README.md`.
-- **The Android app 0.13** (`android/A1-OpenGate.apk`) carries the scripts and libraries of kit 0.13 and runs them unchanged. Press
-  **Open gate**. Test 5 is under *If the open gate restarts the camera*, Test 7 under *If its picture has bands or a colour cast*. *Self-test*,
+- **The Android app 0.14** (`android/A1-OpenGate.apk`) carries the scripts and libraries of kit 0.14 and runs them unchanged. Press
+  **Open gate**. For 30p, 60p or 50p, choose that under *Frame rates* first. Test 5 is under *If the open gate restarts the camera*, Test 7 under *If its picture has bands or a colour cast*. *Self-test*,
   *Dry run*, *USB devices* and *Export logs* are under *Tools*. The earlier app has run on an A1; this version has not run on a phone yet.
 
 ## While it is applied
 
-- Use only XAVC HS 4K, XAVC S 4K or XAVC S-I 4K at 24p (23.98p), or 25p on a PAL camera.
+- Use only 24p (23.98p) in XAVC HS 4K, XAVC S 4K or XAVC S-I 4K, or on a PAL camera 25p in XAVC S 4K or XAVC S-I 4K.
+- **30p only after [`open_gate_apply_rate30`](#30p-60p-and-50p)** or `open_gate_apply_rate60`, in XAVC S 4K or XAVC S-I 4K.
+- **60p and 50p only after [`open_gate_apply_rate60`](#30p-60p-and-50p),** and not in XAVC HS 4K with a 4:2:2 10bit setting.
+- Without its option a frame rate shows the picture, but its encoder is not set up: it does not record correctly.
 - **8K cannot record** (the encoder step gives its memory class to the 4K modes). Put back or cold boot restores it.
-- Do not record 30p, 60p, 120p, S&Q, the Super 35 crop or with Proxy Recording, and keep RAW output over HDMI off. (In the
+- Do not record 120p, S&Q, the Super 35 crop or with Proxy Recording, and keep RAW output over HDMI off. (In the
   crop a clip comes out 3840 x 2560, but [stretched](#keep-the-aps-c-crop-off).)
 - Keep the camera on and awake ([how](#keep-the-camera-awake)). After a sleep or the power switch: battery out for 10 seconds, then apply again. A restart
   clears the open gate, and so does taking the battery out for 10 seconds: do that when you want to be sure of stock.
@@ -245,7 +302,7 @@ the open gate is still in its memory: `dump_info` tells you.
 
 ## What is inside
 
-`windows/tools` holds everything every OS runs: the session scripts, 23 pinned helper libraries with their C source and build scripts,
+`windows/tools` holds everything every OS runs: the session scripts, 29 pinned helper libraries with their C source and build scripts,
 the designs (JSON: every byte each step changes, with the stock bytes it must find first), the builders and emulations that produced
 them, and a pinned copy of Sony-PMCA-RE for the USB service login. `PORT_NOTES.md` has the technical summary.
 
@@ -270,6 +327,6 @@ If you use this work, or anything taken from it (code, designs, patch sites and 
 - keep the licence: a work based on this one stays GPL-3.0-only with the NOTICE terms, so it can't be relicensed (MIT, Apache or closed source);
 - don't use the name Arcane Lantern, or our contributors' names, to promote your work or in its name: "based on Arcane Lantern's work" with the link is the credit to give.
 
-Thank you to moonlitkat-beep (test runs on an A1), patrickronaghi (the tripod comparison on an A1 II), jacky5ting-ops (the runs of kits 5.0 to 5.4 on an A1 II, the first clean clips, the measured bands, the state after a sleep and three faults in the report), Maximapple (the start row, the sensor tables, telling a restart in the picture from one in a recording, the gap in the closing check), jeromykovatana (the reading of the camera's own stop), leogenot (macOS layer) and gsaintmartin (Linux layer). Sony-PMCA-RE (MIT, ma1co) is vendored in `windows/tools/third_party`. See NOTICE for every contribution and third-party licence.
+Thank you to moonlitkat-beep (test runs on an A1), rrm30008 (the first clean 3:2 clip on an A1, with a stock clip beside it), patrickronaghi (the tripod comparison on an A1 II), jacky5ting-ops (the runs of kits 5.0 to 5.5 on an A1 II, the first clean clips, the measured bands, the state after a sleep, four faults in the report, and asking for 60p), Maximapple (the start row, the sensor tables, telling a restart in the picture from one in a recording, the gap in the closing check), hehemetaball-stack (asking for 30p, and what it needs), jeromykovatana (the reading of the camera's own stop), leogenot (macOS layer) and gsaintmartin (Linux layer). Sony-PMCA-RE (MIT, ma1co) is vendored in `windows/tools/third_party`. See NOTICE for every contribution and third-party licence.
 
 Contributors keep the copyright in their own contributions (see NOTICE). Not affiliated with Sony. This kit comes with ABSOLUTELY NO WARRANTY; patching a camera is at your own risk.

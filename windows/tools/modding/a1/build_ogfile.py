@@ -64,6 +64,8 @@ def rate_text():
     v = list(RATES.values())
     return " and ".join(v) if len(v) < 3 else ", ".join(v[:-1]) + " and " + v[-1]
 BUILD, SUFFIX = "a7iv_602", ""
+# Build ids: the kit's library prints its design's id, and the runner compares it (the designs from 2026-12-28 on; the older ones have none).
+BUILD_IDS = {"ogfile2560_hs_s_a1_v3": "ea6d4e4fc0dd36b9350d86b7003d8f7e", "ogfile2560_hs_s_a1m2_v3": "fa538a8ca4663c42e34002f6ed2b22fe"}
 CLIP_8K, CLIP_4K = 1, 16                 # clip-format codes of rows 1 (8192x4320) and 5 (3840x2160)
 MP4_IMM = {"hs": 0x222BDC, "s": 0x222B90}
 # Other builds: the same tables, moved. The shifts and codes come from build/port_sites.py and a direct read of the
@@ -353,7 +355,9 @@ def main():
         built.append(("hs_s", fmt, dm, picked_u))
     if RATE30:                                       # only the union design with the header heights: the v1 / v2 files keep their 24p/25p content
         # 2026-11-29: the A7R V 4.00 as well (ogfile2560_hs_s_a7r5_v3): its 29.97p 3840x2160 long-GOP descriptors are all UseCore 0, as the FX3's
-        assert "--meta" in sys.argv and SUFFIX in ("_fx3", "_a7r5") and not level6, "--rate30: the FX3 (or A7R V) union design with --meta only"
+        # 2026-12-28: and the A1 4.00 (ogfile2560_hs_s_a1_v3; asked for in issue 3 of the A1 kit's repository): the A7 IV's descriptors byte for byte;
+        #             and the A1 II 4.00 (ogfile2560_hs_s_a1m2_v3): its own table of 686, with the same 14 at rate code 2, all UseCore 0
+        assert "--meta" in sys.argv and SUFFIX in ("_fx3", "_a7r5", "_a1", "_a1m2") and not level6, "--rate30: the FX3 (or A7R V) union design with --meta only"
         built = built[-1:]
     designs = []
     for fam, fmt, d, picked in built:
@@ -377,6 +381,19 @@ def main():
             out["generated_by"] += " --meta"
             out["while_applied"][-1] = "the MP4 headers (tkhd, stsd, Sony's PROF) say 3840 by 2560 (3:2); Sony's XML in the file still says 3840x2160, 16:9"
             out.update(meta_extra[d.name])
+        if d.name in BUILD_IDS:                           # 2026-12-28: the A1's and the A1 II's 29.97p designs, with their own words
+            short, own = {"a1_400": ("a1", "A1"), "a1m2_400": ("a1m2", "A1 II")}[BUILD]
+            assert RATE30 and {p["use_core"] for p in picked} == {0} and sum(p["rate"] == "29.97p" for p in picked) == 14
+            out = {"design": d.name, "build_id": BUILD_IDS[d.name], **out}
+            out["generated_by"] = "build/build_ogfile.py --build %s --meta --rate30" % BUILD
+            out["goes_with"] = ("the %s kit's 3840x2560 open-gate state: its sensor side (ogsq_%s_v5 or ogh2880_%s_v5: the 29.97p modes 0x820 / 0x2820 share the "
+                                "register-matrix column and the picture values of the 23.98p modes 0x8c0 / 0x28c0) and output size (outsz2560_%s_v1), in coprocessor RAM"
+                                % (own, short, short, short))
+            out["replaces"] = ("ogfile2560_hs_s_%s_v2 in the kit's apply --rate30: every site of that design with the same bytes, and the 29.97p descriptors and "
+                               "their profiles" % short)
+            out["encoder_cores"] = "one (UseCore 0), as every stock 3840x2160 long-GOP descriptor at 29.97p, 25p and 23.98p"
+            out["status"] = ("built from the %s 4.00 files and emulated on its own code (build/run_ogfile_emu_%s.py --rate30); 29.97p in the open gate has "
+                             "never run on this camera" % (own, short))
         out_dir.mkdir(exist_ok=True)
         (out_dir / f"{d.name}.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf8", newline="\n")
         for b, ps in by.items():

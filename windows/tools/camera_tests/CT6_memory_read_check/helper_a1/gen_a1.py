@@ -18,7 +18,8 @@ this file.
   - The four stored drive-parameter records are soft sites: the camera computes them at start-up (NTSC or PAL table) and keeps run-time
     bytes in them, so they need not equal the emulated ones; the check prints their bytes and the PC reads the design offsets.
   - The output-size words are soft (zero until a movie mode has run), the screen words soft (the screen step is optional).
-  - The XAVC S-I step (I19) and the C3 routine (C19, in appFw.so) are not listed: their own libraries check and report their sites.
+  - The XAVC S-I step (I19), the further places of the 29.97p and 59.94p steps (M19, J19, H19) and the C3 routine (C19, in appFw.so) are not listed:
+    their own libraries check and report their sites. The sample of four encoder descriptors is taken from those that no step writes.
 Also writes a1_expected.json (what the PC checks against) and a1_reference.json (what the PC needs to read a dump). Read-only on the inputs.
 """
 import hashlib
@@ -34,7 +35,7 @@ DES = ROOT / "modding/designs"
 sys.path.insert(0, str(ROOT / "build"))
 
 BASE = 0x108000
-LABEL = "a1read_v5"                                   # v1: the A1 II's a1m2read_v3 on the A1's addresses (the two logs in the dump build); v2 (kit 0.8): the picture window's five matrix cells; v3 (kit 0.10): the v3 designs; v4 (kit 0.11): the v4 designs; v5 (kit 0.12): the v5 designs
+LABEL = "a1read_v6"                                   # v1: the A1 II's a1m2read_v3 on the A1's addresses (the two logs in the dump build); v2 (kit 0.8): the picture window's five matrix cells; v3 (kit 0.10): the v3 designs; v4 (kit 0.11): the v4 designs; v5 (kit 0.12): the v5 designs; v6 (kit 0.14): the sample of four encoder descriptors is one that no step of the kit writes (10 to 13, was 0 to 3)
 CP_LO, CP_HI = 0xC0000, 0x2200000                     # coprocessor addresses a read may have: its logs, image and RAM tables (stored records end 0x20dea6c)
 AVCAM_PHYS, AVCAM_RESERVE = 0x401000000, "@0x401000000"   # kemco: memrsv=0x01000000@0x401000000:ex, as the A7 IV
 ID_FILES = {"/libmpr.so": "nflasha15/lib/libmpr.so", "/libsencore.so": "nflasha15/lib/libsencore.so", "/libJiritsu.so": "nflasha15/lib/libJiritsu.so"}
@@ -47,6 +48,7 @@ MATRIX, MATRIX_ROWS, MROW, COLMAP, IDS, NMODES = 0xFC60D0, 100, 32, 0xFC6D70, 0x
 RECS, REC = 0x20DAE9C, 0x15C
 SIZE_TABLE = 0x14B7714
 DESIGNS = ("ogsq_a1_v5", "outsz2560_a1_v1", "ogfile2560_hs_s_a1_v2", "lcdratio32_a1_v1", "ogh2880_a1_v5", "lcdfill_a1_v1")
+STEPS_NOT_LISTED = ("ogfile2560_hs_s_a1_v3", "ogfilesi2560_a1_v2", "ogfile2560r60_a1_v1")      # M19, J19 (I19's places are J19's) and H19
 UNIT, DESC, DSIZE, CLIP, NDESC = 0x38FB98, 0x38FC38, 0x90, 0x38DDEC, 689    # build_ogfile (a1_400; A1_PORT_ENCODER.md)
 PANEL_REAR, PANEL_EVF = 0x1585F60, 0x1586090          # rear panel type byte and the viewfinder's (2 = 4:3 expected on both; A1_PORT_SCREEN.md)
 # The pages the dump reads beyond the display pages (taken from the screen designs' sites and guards below, one page each):
@@ -169,7 +171,8 @@ def main():
     out.append("static const struct mp_site lm_sites[] = {\n" + "\n".join(lmr) + "\n};")
     out.append("static const struct mp_site av_sites[] = {\n" + "\n".join(avr) + "\n};")
     spans = [(int(p["file_off"], 16), len(p["old"]) // 2) for p in fl["patches"] if p["binary"] == "av-cam.bin"]
-    free = lambda k: all(DESC + DSIZE * (k + 4) <= so or so + sn <= DESC + DSIZE * k for so, sn in spans)
+    written = spans + [(int(p["file_off"], 16), len(p["old"]) // 2) for n in STEPS_NOT_LISTED for p in design(n)["patches"] if p["binary"] == "av-cam.bin"]
+    free = lambda k: all(DESC + DSIZE * (k + 4) <= so or so + sn <= DESC + DSIZE * k for so, sn in written)
     d0 = next(k for k in range(NDESC - 4) if free(k))
     guards = (("unit_rows_0_2", UNIT, 0x30), ("clip_rows_2_7", CLIP + 0x20, 0x60), (f"descriptors_{d0}_{d0 + 3}", DESC + DSIZE * d0, 4 * DSIZE))
     rows = []

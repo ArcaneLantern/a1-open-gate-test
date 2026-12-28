@@ -318,7 +318,7 @@ static const unsigned char B312[] = {6,14,129,82};
 static const unsigned char B313[] = {6,64,129,82};
 static const unsigned char B314[] = {6,14,129,82};
 static const unsigned char B315[] = {6,64,129,82};
-#define A1_LABEL "a1read_v5"
+#define A1_LABEL "a1read_v6"
 #define CP_LO 0xc0000U
 #define CP_HI 0x2200000U
 #define AVCAM_PHYS 0x401000000UL
@@ -503,7 +503,7 @@ static const struct mp_site av_sites[] = {
 static const struct av_guard av_guards[] = {
     {"unit_rows_0_2", 0x38fb98UL, 48, {124,27,139,242,1,39,149,204,181,179,222,39,80,85,2,239,147,151,198,249,196,185,174,227,40,14,8,183,64,184,61,212}},
     {"clip_rows_2_7", 0x38de0cUL, 96, {206,177,188,244,226,44,173,239,234,104,81,251,144,195,167,239,230,248,170,252,179,167,74,162,175,188,188,114,79,27,121,251}},
-    {"descriptors_0_3", 0x38fc38UL, 576, {67,73,225,241,136,171,126,194,6,14,165,183,93,88,62,219,162,20,247,61,35,82,245,154,192,76,212,36,161,189,113,148}},
+    {"descriptors_10_13", 0x3901d8UL, 576, {99,108,140,149,34,58,62,248,176,187,49,92,150,13,41,105,25,208,118,54,214,79,74,198,163,213,238,118,182,208,33,129}},
 };
 #define AV_LO 0x38d000UL
 #define AV_HI 0x3cb456UL

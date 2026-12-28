@@ -5,7 +5,7 @@
 # never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 """A1 (ILCE-1) firmware 4.00: apply, or put back, the open-gate state in the camera's MEMORY.
 
-  python a1_apply.py apply    [--no-screen] [--no-meta] [--no-si] [--real-rows] [--panel-3x2] [--dry-run]      (run this one FIRST)
+  python a1_apply.py apply    [--no-screen] [--no-meta] [--no-si] [--real-rows] [--rate30 | --rate60] [--panel-3x2] [--dry-run]      (run this one FIRST)
   python a1_apply.py putback  [--no-screen] [--no-si] [--real-rows] [--panel-3x2] [--dry-run]
   python a1_apply.py test5 | putback-test5  [--dry-run]                          (only if the full apply restarts the camera)
   python a1_apply.py test7 | putback-test7  [--dry-run]                          (only if the full apply's picture has bands or a colour cast)
@@ -24,9 +24,10 @@ TO DO. Before the camera, the whole plan runs on the simulated camera. (This rou
   --dry-run / --selftest also run the whole plan as ONE simulated session (not with --replug).
 
 The A1 port (2026-11-28) of the open-gate state that works on the A7 IV, A7S III and FX3: a true 3840x2560 file of the whole 3:2 sensor,
-shown at 3:2 on the rear screen, with the C3 button cycling an anamorphic preview. THE SENSOR STEPS OF THIS KIT HAVE NOT RUN ON AN A1. The
-other steps have (with the kit of 29 November 2026: every one ended in DONE). An A1 II, whose sensor tables are the same, made two clean 3840x2560
-clips with the same values on 26 December 2026, in two runs, without a restart (jacky5ting-ops, issue 4 of the A1 II kit). How it is built (modding/A1_PORT.md and its part notes):
+shown at 3:2 on the rear screen, with the C3 button cycling an anamorphic preview.
+IT RECORDS: on 28 December 2026 an A1 made a clean 3840x2560 clip of the whole 3:2 picture with these steps, without a restart (rrm30008 with
+kit 0.13, issue 2). An A1 II, whose sensor tables are the same, had done so with the same values two days before (jacky5ting-ops, issue 4 of the
+A1 II kit). The sensor steps R5, T5 and P16 have not run on an A1. How it is built (modding/A1_PORT.md and its part notes):
   - The A1 reads its full-frame 4K picture 2x2-binned from a 16:9 band of the sensor (4320x2430). The picture has its own window registers
     (on/off, first row, rows / 4); the 4K modes leave them off, and the sensor then sends that fixed band. L5 switches the window on at the
     full height in the 4K modes' own sensor setting (4320x2880, 3:2) with the autofocus rows to match, keeps the 4K mode's line timing, and
@@ -36,6 +37,7 @@ clips with the same values on 26 December 2026, in two runs, without a restart (
     both axes).
   - L16 makes the 4K output 3840x2560; L19 sets up the XAVC HS 4K and XAVC S 4K encoders and the MP4 headers for it; I19 does the same for
     XAVC S-I 4K (--no-si leaves it out).
+    --rate30 uses M19 and J19 in their places: the same with 29.97p (30p) as well. --rate60 does so too, and adds H19: 59.94p and 50p.
   - S16 makes a 4:3 rear screen and viewfinder show the picture at 3:2 (the A7S III's step; the A1's panels both report 4:3); --panel-3x2
     adds W16, the A7 IV's step for a 3:2 panel. C19 makes C3, in movie mode, cycle the preview 3:2 -> 2:1 -> 2.25:1 -> 2.4:1 -> 3:2
     (de-squeeze for 1.33x, 1.5x and 1.6x anamorphic lenses; the file does not change).
@@ -44,7 +46,7 @@ clips with the same values on 26 December 2026, in two runs, without a restart (
   THE PICTURE WINDOW (kit 0.8). The kits before it changed only the sensor's AUTOFOCUS rows and left the picture window off: the sensor went on
   sending its 16:9 band while the tables waited for 2,880 rows, and a stage that waits for rows that never come restarts the camera ('S-Ele
   Refresh ng'). moonlitkat-beep's runs on an A1 and patrickronaghi's tripod comparison on an A1 II (the same sensor) showed it. Kit 0.8
-  switched the window on. It has not run on an A1, but an A1 II recorded with the same values, for whole clips and without a restart
+  switched the window on. That kit was not run on an A1, but an A1 II recorded with the same values, for whole clips and without a restart
   (jacky5ting-ops, issue 4 of the A1 II kit): there the rows arrive.
 
   THE START ROW (kit 0.10). Those clips had a strong blue cast and fine bands that repeat every 8 sensor rows. Sony's own windows in this read-out
@@ -67,15 +69,30 @@ clips with the same values on 26 December 2026, in two runs, without a restart (
   gate again and changes one thing: the window starts on row 87 instead of 83, on the step of 8 rows, and the places that name that row go with
   it. The margins are the old ones again. Only the records for RAW output over HDMI, which ordinary recording does not use, keep their 98
   places empty, as the camera leaves them. With the same values the A1 II then recorded two clean 3:2 clips, without a restart (its kit 5.4,
-  26 December 2026).
+  26 December 2026), and so did an A1 with kit 0.13 (28 December).
 
   KIT 0.13 CHANGES NO VALUE of the open gate. In that tester's second run a sleep or a switch-off had put the camera core back to stock and left the
   encoder side as it was: a state not to record in. So the apply asks for power saving to be switched off first. And the closing check says "in
   place" only if every place that the dump looks at holds what the run wrote; before, one place on the camera core was enough (asked for by
   jacky5ting-ops, the gap in the code named by Maximapple).
 
+  29.97p (kit 0.14; asked for by hehemetaball-stack, issue 3). L5 already covers the 29.97p mode (0x820): that mode uses the same column of the register
+  matrix and the same picture records as 23.98p, and one frame has room for the taller read-out. What was missing is the encoder side: the camera's
+  tables hold entries of their own for 29.97p. --rate30 (the launcher open_gate_apply_rate30) changes those as well: M19 for L19 and J19 for I19, with
+  the same bytes in every place that L19 and I19 write. Checked in emulation on the camera's own encoder code; NOT RUN ON A CAMERA YET.
+
+  59.94p AND 50p (kit 0.14; asked for by jacky5ting-ops, issue 4 of the A1 II kit). The sensor side needs nothing here either: for full-frame 4K at 59.94p and 50p the camera
+  picks the modes 0x820 and 0x2820, the ones of 29.97p. In them the sensor reads 59.94 (or 50) frames a second at either frame rate, and the taller
+  read-out fits into one such frame: 3,189 rows, of the 5,056 that there is time for (5,888 at 50p). Missing was the encoder side again: 22 more entries
+  of its tables. --rate60 (the launcher open_gate_apply_rate60) is --rate30 with one more step for them, H19, which H20 puts back. It covers XAVC S 4K,
+  XAVC S-I 4K and the 4:2:0 10-bit settings of XAVC HS 4K. The 4:2:2 10-bit settings of XAVC HS 4K are left out at 59.94p and 50p: their reference
+  pictures would need 59 MB, and the memory that the camera has for them is 50.8 MB. Checked in emulation on the camera's own encoder code; NOT RUN ON
+  A CAMERA YET.
+
   WHAT TO RUN, in this order:
     apply  the full open gate (the launcher open_gate_apply)
+    apply --rate30  the same with 29.97p (30p) as well (the launcher open_gate_apply_rate30): after the plain one has worked on your camera
+    apply --rate60  the same with 59.94p and 50p (60p / 50p) too (the launcher open_gate_apply_rate60): after the plain one as well
     test5  only if the full open gate restarts the camera. T5 only (ogbb_a1_v5): the full height, with the stock-size picture taken from the
            BOTTOM of the frame. It shows whether the rows below the stock band arrive.
     test7  only if the full open gate's picture has bands or a colour cast. P16 only (fhband_a1_v4): the picture window on, with as many rows as
@@ -87,10 +104,12 @@ clips with the same values on 26 December 2026, in two runs, without a restart (
   apply    L5 sensor side (ogsq_a1_v5), L16 output size (outsz2560_a1_v1), L19 encoder side (ogfile2560_hs_s_a1_v2), I19 XAVC S-I 4K
            (ogfilesi2560_a1_v1), S16 screen at 3:2 (lcdratio32_a1_v1), C19 the C3 preview routine (lcdcycle_a1_v1).
            --no-screen leaves out S16 and C19; --no-meta uses N19 (the MP4 headers keep 3840x2160); --no-si leaves out I19;
-           --real-rows uses R5 for L5; --panel-3x2 adds W16 (lcdfill_a1_v1). A step that finds its bytes already applied says NOTHING
-           TO DO and counts as passed.
-  putback  the reverse: C20, (W17,) S17, I20, L20, L17, L6 (R6 with --real-rows; steps that find stock say NOTHING TO DO). Put the
-           screen back with the preview in its 3:2 state (press C3 until it is). A cold boot (battery out for 10 seconds) also undoes everything.
+           --real-rows uses R5 for L5; --rate30 uses M19 and J19 (29.97p as well: ogfile2560_hs_s_a1_v3, ogfilesi2560_a1_v2);
+           --rate60 does so too and adds H19 (59.94p and 50p: ogfile2560r60_a1_v1);
+           --panel-3x2 adds W16 (lcdfill_a1_v1). A step that finds its bytes already applied says NOTHING TO DO and counts as passed.
+  putback  the reverse: C20, (W17,) S17, H20, J20, M20, L17, L6 (R6 with --real-rows; steps that find stock say NOTHING TO DO). H20, J20 and M20
+           put back whichever encoder steps were applied (H19; I19 or J19; L19, N19 or M19). Put the screen back with the preview in its 3:2 state
+           (press C3 until it is). A cold boot (battery out for 10 seconds) also undoes everything.
   screen / screen-putback   only the screen steps or their put back.
 
 The closing Movie check: the script asks you to unplug, watch the picture in Movie and plug in again, and runs the read-only dump itself. It
@@ -102,6 +121,10 @@ WHAT DONE IS WORTH (kit 0.9, 2026-12-24; found with zve10ii-open-gate-test issue
 that USB session. It holds until the camera restarts, is switched off or goes to sleep: then the steps are gone. A camera that restarts by itself leaves USB and comes back, which
 looks like an unplug from here if it is away for GONE seconds or more. So the texts say to run dump_info before the camera is switched off or the
 battery comes out: its last lines tell the two apart. The sentences stand in what_it_says.py.
+
+THE EXIT CODE (kit 0.14; asked about by jacky5ting-ops, issue 4 of the A1 II kit): 0 when every step ended in DONE or NOTHING TO DO and the closing check, if there is one, says that
+everything is in place. 1 when the run stopped before that. 3 when the steps were applied, but the closing check found something else or did not finish: the last
+lines say which.
 
 Rules it keeps:
 - It writes only after the read-only check of this kit says VERDICT READY: in the same session (the default), or, with --replug, the
@@ -130,17 +153,21 @@ import restart_log  # noqa: E402
 import what_it_says  # noqa: E402
 
 FIRMWARE = a1_run.FIRMWARE
-STEPS = {"apply": ("L5", "L16", "L19", "I19"), "putback": ("I20", "L20", "L17", "L6"), "screen": ("S16", "C19"), "screen-putback": ("C20", "S17"),
+STEPS = {"apply": ("L5", "L16", "L19", "I19"), "putback": ("H20", "J20", "M20", "L17", "L6"), "screen": ("S16", "C19"), "screen-putback": ("C20", "S17"),
          # the tests (README.md): the picture window with as many rows as stock (if the picture has bands), the bottom of the full-height frame (if the apply restarts)
          "test7": ("P16",), "putback-test7": ("P17",), "test5": ("T5",), "putback-test5": ("T6",)}
 TESTS = ("test7", "test5")
 WHOLE = ("apply", "putback")
-HELPER_LABEL = "a1read_v5 "                       # the read-only helper of this kit: a check made with another kit does not count
+HELPER_LABEL = "a1read_v6 "                       # the read-only helper of this kit: a check made with another kit does not count
 RUNNER = HERE / "a1_run.py"
 LISTER = HERE.parent / "CT1_usb_first_contact" / "ct1_stage2_service.py"
 STILL = "still images (the Still/Movie/S&Q switch under the mode dial on Still; the mode dial on P, A, S or M)"
-MOVIE = ("Movie (the Still/Movie/S&Q switch on Movie; File Format XAVC HS 4K, XAVC S 4K or XAVC S-I 4K at 24p (23.98p), or 25p on a PAL camera; "
-         "APS-C S35 Shooting Off; Proxy Recording off)")
+MOVIE = ("Movie (the Still/Movie/S&Q switch on Movie; 24p (23.98p) in XAVC HS 4K, XAVC S 4K or XAVC S-I 4K, or on a PAL camera 25p in XAVC S 4K or "
+         "XAVC S-I 4K; APS-C S35 Shooting Off; Proxy Recording off)")
+MOVIE_30 = ("Movie (the Still/Movie/S&Q switch on Movie; File Format XAVC S 4K or XAVC S-I 4K, Rec Frame Rate 30p (25p on a PAL camera); "
+            "APS-C S35 Shooting Off; Proxy Recording off)")
+MOVIE_60 = MOVIE_30.replace("30p (25p on a PAL camera)", "60p (50p on a PAL camera)")
+AT_24P = ("0x8c0", "0x28c0")                      # the 23.98p modes of the four that the open gate changes; 29.97p and 59.94p are 0x820 or 0x2820
 
 
 def say(text=""):
@@ -285,6 +312,22 @@ def replug_selftest():
         raise SystemExit("STOP: the replug check's self-test failed. Nothing was sent to any device.")
 
 
+def movie_setting(steps):
+    """The movie setting that a run with these steps is to be looked at in: 30p after apply --rate30 and 60p after apply --rate60, which is what those are for."""
+    return MOVIE_60 if "H19" in steps else MOVIE_30 if "M19" in steps else MOVIE
+
+
+def only_24p(f, steps):
+    """What to say when 29.97p (or 59.94p) was set up as well, but the camera was in a 23.98p mode when the closing dump was made. (On a PAL camera all four modes are
+    25p, and its stored records say so.)"""
+    mode = ((f.get("decoded") or {}).get("resize_view") or {}).get("mode")
+    if "M19" not in steps or mode not in AT_24P or "PAL" in str((f.get("stored_records") or {}).get(mode)):
+        return []
+    rate, exact = ("60p", "59.94p") if "H19" in steps else ("30p", "29.97p")
+    return ["The camera was at 24p (23.98p) when this was read, so this run does not show yet whether %s (%s) records." % (rate, exact),
+            ">>> Please set %s in XAVC S 4K or XAVC S-I 4K, record a few seconds, and run dump_info before the camera is switched off." % rate]
+
+
 def saw_4k_movie(f):
     """Whether the camera was in one of the four 4K movie modes when this dump was made (or in none since the last one)."""
     d = f.get("decoded") or {}
@@ -346,6 +389,13 @@ def closing_selftest(steps):
     modes = [not_in_4k({"decoded": {"resize_view": {"mode": m}, "sensor_window_registers_now": {"state": "another mode"}}}) for m in ("0x8c1", "0x5001", "0x5000")]
     cases.append(("APS-C / SUPER 35 CROP" in modes[0][0] and a1_run.CROP_MENU in modes[0][1] and all(len(m) == 1 and "NOT IN A 4K MOVIE MODE" in m[0] for m in modes[1:])
                   and "APS-C S35 Shooting Off" in MOVIE, "a clip made in the APS-C / Super 35 crop: it says so, and which setting to change"))
+    seen_at = lambda mode, system="NTSC": only_24p({"decoded": {"resize_view": {"mode": mode}}, "stored_records": {mode: "applied (%s)" % system}}, steps)
+    rate = "60p" if "H19" in steps else "30p" if "M19" in steps else ""                       # what this run is to be looked at in; "" = 24p or 25p
+    cases.append((all((rate and "whether %s (" % rate in " ".join(seen_at(m)) and ">>> Please set %s in" % rate in " ".join(seen_at(m))) if rate else not seen_at(m) for m in AT_24P)
+                  and not any(seen_at(m) for m in ("0x820", "0x2820", "0x5001", None)) and not only_24p({}, steps) and not any(seen_at(m, "PAL") for m in AT_24P)
+                  and [x for x in ("30p", "60p") if "Rec Frame Rate %s (" % x in movie_setting(steps)] == ([rate] if rate else []) and ("M19 writes 48 more places" in good[1]) == bool(rate)
+                  and all(x in movie_setting(steps) for x in ("APS-C S35 Shooting Off", "Proxy Recording off")),
+                  "it asks for %s, names the places that nobody looked at, and says so when the clip was made at 24p" % rate if rate else "it asks for 24p or 25p, and says nothing about 30p or 60p"))
     stock, again = answer([]), answer([], state="restarted")
     cases.append((stock[0] == "switched off" and again[0] == "restarted" and "NOT IN THE CAMERA'S MEMORY" in stock[1] and "BY ITSELF" in again[1], "nothing left: switched off, or restarted by itself"))
     for ok, what in cases:
@@ -369,12 +419,14 @@ def movie_session(steps):
     say("=" * 78)
     say("One more session, and it only READS: it says whether everything is still in place or the camera restarted, and records its state.")
     say(">>> 1. Unplug the USB cable. Leave it out during steps 2 and 3.")
-    say(">>> 2. Set %s." % MOVIE)
+    say(">>> 2. Set %s." % movie_setting(steps))
     say("       Watch the rear screen for 15 seconds and remember what you see: a normal picture, or anything odd (lines, colours, black parts, a")
     say("       dark screen for a few seconds and then a normal picture = a restart)?")
     if "C19" in steps:
         say("       Press C3 a few times: the picture should get narrower bands (2:1, 2.25:1, 2.4:1) and come back to 3:2.")
     say(">>> 3. Only after those 15 seconds: record one clip of 3 to 5 seconds. (If the camera restarts, we then know whether you were recording.)")
+    if "H19" in steps:
+        say("       Please note the frame rate of that clip: at 30p and at 60p the camera uses the same sensor mode, so this check cannot tell the two apart.")
     say(">>> 4. Plug the USB cable in again, still in Movie. Do NOT switch the camera off, and do not let it go to sleep.")
     for tries_left in (1, 0):
         say(AWAY)
@@ -398,7 +450,7 @@ def movie_session(steps):
         for ln in not_in_4k(f):
             say(ln)
         if tries_left:
-            say(">>> Unplug the cable, set %s," % MOVIE)
+            say(">>> Unplug the cable, set %s," % movie_setting(steps))
             say("    watch the screen for 15 seconds, only then record a short clip, and plug the cable in again, still in Movie.")
         else:
             say("Please run dump_info after you have been in Movie, before the camera is switched off.")
@@ -406,6 +458,8 @@ def movie_session(steps):
         say(ln)
     if state != "in place":
         return state
+    for ln in only_24p(f, steps):
+        say(ln)
     decoded = f.get("decoded") or {}
     w = (decoded.get("design_mode_windows") or {}).get("0x8c0")
     if w:
@@ -435,8 +489,12 @@ def plan(a):
     steps = STEPS[a.what]
     if a.no_meta:
         steps = tuple("N19" if k == "L19" else k for k in steps)
+    if a.rate30:
+        steps = tuple({"L19": "M19", "I19": "J19"}.get(k, k) for k in steps)
+    if a.rate60:                                              # one more encoder step, after the two that it goes with
+        steps += ("H19",)
     if a.no_si:
-        steps = tuple(k for k in steps if k not in ("I19", "I20"))
+        steps = tuple(k for k in steps if k not in ("I19", "J19", "J20"))
     if a.real_rows:
         steps = tuple({"L5": "R5", "L6": "R6"}.get(k, k) for k in steps)
     scr, scr_back = STEPS["screen"], STEPS["screen-putback"]
@@ -453,7 +511,7 @@ def plan(a):
 
 # ------------------------------------------------------------ one USB session (one_session.py, 2026-11-29)
 
-NOT_READY_TEXT = b"a1read a1read_v5 check for ILCE-1 4.00; read-only\n== summary\nVERDICT NOT READY (simulated)\n== done\n"
+NOT_READY_TEXT = b"a1read a1read_v6 check for ILCE-1 4.00; read-only\n== summary\nVERDICT NOT READY (simulated)\n== done\n"
 
 
 def check_ready(facts):
@@ -569,8 +627,10 @@ def main():
     ap.add_argument("--movie-check", action="store_true", help="after screen: also end with the read-only check in Movie (apply and the tests always do)")
     ap.add_argument("--no-movie-session", action="store_true", help="with apply or a test: without the closing read-only check in Movie")
     ap.add_argument("--no-meta", action="store_true", help="with apply: the encoder step without the MP4 header heights (N19); the headers keep saying 3840x2160")
-    ap.add_argument("--no-si", action="store_true", help="with apply or putback: without the XAVC S-I 4K step (I19 / I20)")
+    ap.add_argument("--no-si", action="store_true", help="with apply or putback: without the XAVC S-I 4K step (I19 or J19 / J20)")
     ap.add_argument("--real-rows", action="store_true", help="with apply or putback: the real-rows sensor step (R5 / R6) instead of L5 / L6")
+    ap.add_argument("--rate30", action="store_true", help="with apply: the encoder steps with 29.97p (30p) as well (M19 for L19, J19 for I19); the put back is the same either way")
+    ap.add_argument("--rate60", action="store_true", help="with apply: --rate30, and one more encoder step for 59.94p and 50p (H19); the put back is the same either way")
     ap.add_argument("--panel-3x2", action="store_true", help="with apply, putback, screen or screen-putback: also the 3:2-panel screen words (W16 / W17); only if a dump read rear panel type 3")
     a = ap.parse_args()
     if a.movie_check and a.no_movie_session:
@@ -583,7 +643,15 @@ def main():
     if a.real_rows and not whole:
         raise SystemExit("--real-rows goes with apply or putback. Nothing was sent.")
     if a.no_meta and a.what != "apply":
-        raise SystemExit("--no-meta goes with apply (the put back L20 puts back either encoder step). Nothing was sent.")
+        raise SystemExit("--no-meta goes with apply (the put back puts back every encoder version). Nothing was sent.")
+    rate = "--rate60" if a.rate60 else "--rate30"
+    a.rate30 = a.rate30 or a.rate60                  # 60p comes on top of 30p
+    if a.rate30 and a.what != "apply":
+        raise SystemExit("%s goes with apply (the put back puts back every encoder version). Nothing was sent." % rate)
+    if a.no_meta and a.rate30:
+        raise SystemExit("--no-meta and %s do not go together (the 29.97p encoder step has the MP4 header heights). Nothing was sent." % rate)
+    if a.no_si and a.rate60:
+        raise SystemExit("--no-si and --rate60 do not go together (the 59.94p encoder step has XAVC S-I 4K entries too). Nothing was sent.")
     steps = plan(a)
     applying = a.what in ("apply", "screen") + TESTS
     for k in steps:                                  # every library must be the pinned one before anything starts
@@ -633,10 +701,13 @@ def main():
             say("THIS SENSOR STEP HAS NOT RUN ON AN A1 YET. On an A1 II an earlier test 7 did: no blue cast, but bands of its own every 30 rows, because")
             say("  it moved the picture by 224 rows. This one moves it by 120. It was checked against the A1's own firmware in emulation only.")
         elif a.what != "screen":
-            say("THIS SENSOR STEP HAS NOT RUN ON AN A1 YET. It was checked against the A1's own firmware code and tables in emulation only.")
             if a.what == "apply" and not a.real_rows:
-                say("  An A1 II, whose sensor tables are the same, made clean 3:2 clips with the same values on 26 December 2026 (its kit 5.4, XAVC HS 4K")
-                say("  23.98p), in two runs, without a restart.")
+                say("THIS OPEN GATE HAS RECORDED: on 28 December 2026 an A1 made a clean 3:2 clip with the same values (kit 0.13, XAVC HS 4K 23.98p), without a")
+                say("  restart. An A1 II has done more with the same values (its kit 5.5): a take of 3 minutes in XAVC S-I 4K, a clip with SteadyShot on, the C3 preview. Still open on")
+                say("  an A1: those three, autofocus, 25p, XAVC S, and playback in the camera. Please tell us what you find.")
+            else:
+                say("THIS SENSOR STEP HAS NOT RUN ON AN A1 YET (the one of open_gate_apply has, and it records). It was checked against the A1's own")
+                say("  firmware code and tables in emulation only.")
         if a.what not in ("screen",):
             say("  Possible outcomes are listed in README.md. A restart is harmless: the patch is memory only, the camera comes back stock.")
         if a.what == "apply":
@@ -645,6 +716,13 @@ def main():
             say("  This one is for the case that open_gate_apply restarted the camera.")
         if a.what == "test7":
             say("  This one is for the case that the picture of open_gate_apply had bands or a colour cast.")
+        if a.rate60:
+            say("  --rate60: the encoder is set up for 60p (59.94p; 50p on a PAL camera) and 30p (29.97p) as well as for 24p and 25p. 60p, 50p AND 30p HAVE NOT RUN ON A CAMERA")
+            say("  YET, only 23.98p has: they were checked against the A1's own encoder code and tables in emulation. The other steps are those of the plain open_gate_apply, and 24p")
+            say("  works as with it. At 60p and 50p use XAVC S 4K, XAVC S-I 4K, or XAVC HS 4K with a 4:2:0 10bit record setting. XAVC HS 4K with a 4:2:2 10bit one is NOT set up there.")
+        elif a.rate30:
+            say("  --rate30: the encoder is set up for 29.97p (30p) as well as for 23.98p and 25p. 29.97p HAS NOT RUN ON A CAMERA YET, only 23.98p has: it was checked")
+            say("  against the A1's own encoder code and tables in emulation. The other steps are those of the plain open_gate_apply, and 24p works as with it.")
         if a.real_rows:
             say("  --real-rows: the first scaler keeps all 2,880 rows. Try it only after the default (squeezed) apply has worked on your camera.")
     else:
@@ -655,7 +733,7 @@ def main():
     if a.what in ("apply",) + TESTS:
         if a.what in TESTS:
             say("You need a clip to compare with: the camera on a TRIPOD, manual focus, and a short STOCK clip of the scene (XAVC HS 4K 23.98p, or")
-            say("  25p on a PAL camera). Record it BEFORE the cold boot below, and do not move the camera or the lens afterwards.")
+            say("  XAVC S 4K 25p on a PAL camera). Record it BEFORE the cold boot below, and do not move the camera or the lens afterwards.")
         say("SteadyShot: set it to OFF (and say so in your report if you also try Active).")
         say("The APS-C / SUPER 35 CROP: set %s to OFF. The open gate is for the full frame" % a1_run.CROP_MENU)
         say("  only: in the crop the clip is the normal 16:9 picture, stretched. On Auto, an APS-C lens switches the crop on by itself.")
@@ -727,26 +805,41 @@ def main():
         say("  While this is applied C3 does not run the function assigned to it in Movie, and every 16:9 picture is shown at 3:2.")
         say("  Please report: the screen in each C3 state (a photo of something round helps), and whether the focus frames sit right.")
     if applying:
+        state = movie_session(steps) if movie else "in place"
         if not movie:
-            say(">>> BEFORE you unplug: set %s. Then unplug USB." % MOVIE)
+            say(">>> BEFORE you unplug: set %s. Then unplug USB." % movie_setting(steps))
             say("  Watch the screen: a restart is quick (about 3 seconds: an odd or black picture, then the normal one) and returns the camera to stock.")
             for line in what_it_says.TO_FIND_OUT:
                 say(line)
-        elif movie_session(steps) not in ("in place", None):
-            return
+        elif state not in ("in place", None):                 # closing_answer() has said what it found, and what to do
+            raise SystemExit(3)
         say()
         if a.what in TESTS:
             say("While the test is applied use only 4K at 23.98p (25p on a PAL camera), full frame. Then go back to stock: %s_putback, or battery out" % a.what)
             say("  for 10 seconds. Please send the newest folders in camera_private, with one frame each of the stock clip and the test clip.")
         else:
-            say("Use only XAVC HS 4K, XAVC S 4K or XAVC S-I 4K at 24p (23.98p), or 25p on a PAL camera, while it is applied. 29.97p/30p shares")
-            say("  the sensor set-up and the picture records but its encoder is not set up: do not record it. Do not use 8K, 60p, 120p, S&Q,")
-            say("  the Super 35 / APS-C crop or Proxy Recording.")
+            if a.rate60:
+                say("While it is applied, use only: 24p (23.98p) in XAVC HS 4K, XAVC S 4K or XAVC S-I 4K; 30p (25p on a PAL camera) in XAVC S 4K or XAVC S-I 4K; 60p (50p on a PAL")
+                say("  camera) in XAVC S 4K, XAVC S-I 4K, or XAVC HS 4K with a 4:2:0 10bit record setting. Always full frame. XAVC HS 4K at 60p or 50p with a 4:2:2 10bit setting is NOT")
+                say("  set up: do not record it. Do not use 8K, 120p, S&Q, the Super 35 / APS-C crop or Proxy Recording.")
+            elif a.rate30:
+                say("While it is applied, use only 24p (23.98p) in XAVC HS 4K, XAVC S 4K or XAVC S-I 4K, or 30p (29.97p; 25p on a PAL camera) in XAVC S 4K or")
+                say("  XAVC S-I 4K, always full frame. Do not use 8K, 60p or 50p (open_gate_apply_rate60 sets them up as well), 120p, S&Q, the Super 35 / APS-C crop or Proxy Recording.")
+            else:
+                say("While it is applied, use only 24p (23.98p) in XAVC HS 4K, XAVC S 4K or XAVC S-I 4K, or on a PAL camera 25p in XAVC S 4K or XAVC S-I 4K. 29.97p")
+                say("  (30p) shows the picture, but its encoder is not set up: do not record it. Nor is it for 60p and 50p. (open_gate_apply_rate30 sets up 30p as well, open_gate_apply_rate60")
+                say("  all three.) Do not use 8K, 120p, S&Q, the Super 35 /")
+                say("  APS-C crop or Proxy Recording.")
             say("If the picture has bands or a colour cast, please send a short clip of a plain, bright surface with your report. Then test7_window can")
             say("  help to find the cause. If the camera restarts, test5_bottom_band can.")
             say("To return to stock: battery out for 10 seconds. After a sleep or the power switch: the same, then apply again.")
         for line in what_it_says.if_it_restarts("Replug USB"):
             say(line)
+        if state is None:                                    # the last words of a run that nobody has confirmed
+            say()
+            for line in what_it_says.NOT_CONFIRMED:
+                say(line)
+            raise SystemExit(3)
 
 
 if __name__ == "__main__":

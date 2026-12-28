@@ -48,9 +48,11 @@ def clock(start):
 
 # ------------------------------------------------------------------ the saved sessions
 
-def put_back_of(step):
-    """The step that puts this one back: L5 -> L6, P16 -> P17, C19 -> C20 (N19, the encoder step without the header heights -> L20)."""
-    return ("L" if step[0] == "N" else step[0]) + str(int(step[1:]) + 1)
+def put_backs_of(step):
+    """The steps that put this one back: L5 -> L6, P16 -> P17, C19 -> C20. M20 puts back every version of the encoder step (L19, N19 without the header
+    heights, M19 with 29.97p) and J20 both of the XAVC S-I step (I19, J19 with 29.97p); the older L20 puts back L19 and N19 only, I20 only I19. H20 puts
+    back H19 (59.94p and 50p), and nothing else does."""
+    return {x + str(int(step[1:]) + 1) for x in {"L19": "LM", "N19": "LM", "I19": "IJ"}.get(step, step[0])}
 
 
 def is_put_back(step):
@@ -75,7 +77,7 @@ def last_write(saved):
         for step in reversed(steps):
             if is_put_back(step):
                 undone.add(step)
-            elif put_back_of(step) not in undone:
+            elif not put_backs_of(step) & undone:
                 return {"written_utc": stamp, "steps": steps, "sessions": n, "all_sessions": len(counted)}
     return None
 
@@ -275,4 +277,12 @@ def selftest():
     check(lw and lw["written_utc"] == "t2" and lw["steps"] == ["L5", "L16", "C19"] and (lw["sessions"], lw["all_sessions"]) == (2, 3), "the newest session that wrote steps is found")
     lw = last_write([("t3", ses("T6")), ("t2", {"which": "dump"}), ("t1", ses("T5"))])
     check(lw is None, "steps that were put back do not count, nor does a session that never reached the camera")
+    run = lambda *steps: {"service_usb_id": "x", "one_session": {"steps": [{"step": s, "ok": True} for s in steps]}}
+    after = lambda back, *steps: last_write([("t2", run(*back)), ("t1", run(*steps))])
+    kit, older = ("C20", "S17", "H20", "J20", "M20", "L17", "L6"), ("C20", "S17", "I20", "L20", "L17", "L6")
+    check(not any(after(kit, "check", "L5", "L16", a, b, "S16", "C19") for a in ("L19", "N19", "M19") for b in ("I19", "J19")) and not after(older, "L5", "L16", "N19", "I19", "S16", "C19")
+          and after(older, "L5", "L16", "M19")["written_utc"] == "t1" and after(older, "J19") and after(("M20",), "I19") and after(("M20",), "L5"),
+          "the put back's encoder steps, M20 and J20, count for every version that an apply can have written; the older L20 and I20 not for the ones with 29.97p")
+    check(not after(kit, "check", "L5", "L16", "M19", "J19", "H19", "S16", "C19") and after(tuple(x for x in kit if x != "H20"), "L5", "L16", "M19", "J19", "H19")["steps"][-1] == "H19",
+          "the step for 59.94p and 50p counts as put back after H20 only")
     return out

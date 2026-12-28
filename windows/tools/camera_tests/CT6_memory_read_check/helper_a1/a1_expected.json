@@ -1,5 +1,5 @@
 {
- "label": "a1read_v5",
+ "label": "a1read_v6",
  "cp_lo": 786432,
  "cp_hi": 35651584,
  "avcam_phys": 17196646400,
@@ -298,7 +298,7 @@
  "av_guards": [
   "unit_rows_0_2",
   "clip_rows_2_7",
-  "descriptors_0_3"
+  "descriptors_10_13"
  ],
  "dump_ranges": [
   [

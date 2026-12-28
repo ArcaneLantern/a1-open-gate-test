@@ -77,18 +77,25 @@ additional terms above cover Arcane Lantern's material. Thank you to:
 
   moonlitkat-beep         running the open gate and the ladder test on an
                           A1, with the full logs (issue 2)
+  rrm30008                the first clean 3:2 clip on an A1 (kit 0.13),
+                          with a stock clip of the same scene and the
+                          full logs (issue 2)
+  hehemetaball-stack      asking for 29.97p, with a reading of the designs
+                          that named what was missing (issue 3)
   patrickronaghi          the tripod comparison on an A1 II which showed
                           that the picture had not moved (A1 II kit,
                           issue 2)
   jacky5ting-ops          running test 7, the open gate and test 6 of kit
                           5.0, test 7 of kit 5.2 and the open gates of kits
-                          5.3 and 5.4 on an A1 II, the first clean 3:2
-                          clips among them, and measuring the bands in the
+                          5.3, 5.4 and 5.5 on an A1 II, the first clean 3:2
+                          clips among them, a stock and an open-gate clip of
+                          the same wall, and measuring the bands in the
                           clips; showing what is left of the open gate after
-                          a sleep; and finding three faults in the report:
-                          the dump's register check, the time given for a
-                          restart, and "in place" without full agreement
-                          (A1 II kit, issue 4)
+                          a sleep; asking for 59.94p; and finding four faults
+                          in the report: the dump's register check, the time
+                          given for a restart, "in place" without full
+                          agreement, and an exit code of 0 without a closing
+                          check (A1 II kit, issue 4)
   Maximapple              keeping the device serial number out of the
                           session log (pull request 1); comparing the
                           sensor tables of the A1 and the A1 II (issue 2);

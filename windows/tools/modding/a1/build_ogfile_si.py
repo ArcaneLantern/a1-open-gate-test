@@ -70,6 +70,8 @@ import build_ogfile as B  # noqa: E402  (the table addresses: B.use_build(<build
 from build_ogfile import AVB, RATES, Design  # noqa: E402
 
 BUILD = "a7iv_602"
+# Build ids: the kit's library prints its design's id, and the runner compares it (the designs from 2026-12-28 on; the older ones have none).
+BUILD_IDS = {"ogfilesi2560_a1_v2": "0992ace09baffb43f69d07afca2975b9", "ogfilesi2560_a1m2_v2": "09a00b9b4df7c7563f497c732f1f5c7b"}
 W0, H0 = 3840, 2160
 SI_CODEC, SI_COMB = 0x18, 9                      # AVC intra; g_videoParamComb row of XAVC S-I 4K
 # mpr::pconv::m_vpcSt (7 words a row), per build. FX3 7.02 (2026-11-25): found by content (the A7 IV's rows 0-11 at 0x2e0b80, once).
@@ -111,6 +113,11 @@ SIZES_BY_BUILD["a1m2_400"] = {"ogfilesi2560_a1m2_v1": {"raster": (3840, 2560), "
                                                                     "in coprocessor RAM; ogfile2560_hs_s_a1m2_v2 or _v1 on the main processor), applied as "
                                                                     "one more level 19 step after it",
                                                        "after": "ogfile2560_hs_s_a1m2_v2"}}
+if B.RATE30:                                              # --rate30 (2026-12-28): v2 = v1 + the two 29.97p descriptors (classes 12, 15), after ogfile2560_hs_s_a1m2_v3
+    SIZES_BY_BUILD["a1m2_400"] = {"ogfilesi2560_a1m2_v2": dict(SIZES_BY_BUILD["a1m2_400"]["ogfilesi2560_a1m2_v1"], shape="ogfile2560_hs_s_a1m2_v3",
+                                                               goes_with=SIZES_BY_BUILD["a1m2_400"]["ogfilesi2560_a1m2_v1"]["goes_with"].replace(
+                                                                   "ogfile2560_hs_s_a1m2_v2 or _v1", "ogfile2560_hs_s_a1m2_v3"),
+                                                               after="ogfile2560_hs_s_a1m2_v3")}
 # A6700 2.00 (2026-11-26, modding/A6700_PORT_ENCODER.md): the 3840x2560 design only. Tables as build_ogfile.OTHER_BUILDS["a6700_200"] (the FX30's
 # descriptors byte for byte); m_vpcSt found by content (the A7 IV's rows 0 to 11 at 0x2909c8, once). The matcher 0x2248c0 is the A7 IV's body.
 VPCS["a6700_200"] = 0x2909C8
@@ -142,6 +149,11 @@ SIZES_BY_BUILD["a1_400"] = {"ogfilesi2560_a1_v1": {"raster": (3840, 2560), "shap
                                                                 "in coprocessor RAM; ogfile2560_hs_s_a1_v2 or _v1 on the main processor), applied as "
                                                                 "one more level 19 step after it",
                                                    "after": "ogfile2560_hs_s_a1_v2"}}
+if B.RATE30:                                              # --rate30 (2026-12-28): v2 = v1 + the two 29.97p descriptors (classes 12, 15), after ogfile2560_hs_s_a1_v3
+    SIZES_BY_BUILD["a1_400"] = {"ogfilesi2560_a1_v2": dict(SIZES_BY_BUILD["a1_400"]["ogfilesi2560_a1_v1"], shape="ogfile2560_hs_s_a1_v3",
+                                                               goes_with=SIZES_BY_BUILD["a1_400"]["ogfilesi2560_a1_v1"]["goes_with"].replace(
+                                                                   "ogfile2560_hs_s_a1_v2 or _v1", "ogfile2560_hs_s_a1_v3"),
+                                                               after="ogfile2560_hs_s_a1_v3")}
 # A7R V 4.00 (ILCE-7RM5, 2026-11-29, modding/A7R5_PORT_ENCODER.md): the 3840x2560 design only. Tables as build_ogfile.OTHER_BUILDS["a7r5_400"] (the
 # A7 IV's 689 descriptors and profiles byte for byte); m_vpcSt found by content (the A7 IV's 14 rows at 0x2e74e0, once). The A7R V's matcher
 # 0x22311c is the A7 IV's body but one log line number, so first_match() is its scan.
@@ -388,6 +400,19 @@ def main():
             out["status"] = ("built from the A6700 2.00 files and emulated on its own code (build/run_ogfile_emu_a6700.py); its four descriptors and their "
                              "raster sites are part of the contributed design (ogfile2560_full_a6700_v1, part s_i), which also changes the UseCore 0 twins "
                              "and raises the level byte to 60; never run on an A6700 by us")
+        if d.name in BUILD_IDS:                           # 2026-12-28: the A1's and the A1 II's 29.97p designs, with their own words
+            short, own = {"a1_400": ("a1", "A1"), "a1m2_400": ("a1m2", "A1 II")}[BUILD]
+            assert B.RATE30 and [p["quality_class"] for p in picked if p["rate"] == "29.97p"] == [12, 15], [(p["rate"], p["quality_class"]) for p in picked]
+            out = {"design": d.name, "build_id": BUILD_IDS[d.name], **out}
+            out["generated_by"] = "build/build_ogfile_si.py --build %s --rate30" % BUILD
+            assert out["goes_with"].count("its sensor, output size and raw-buffer steps") == 1            # the kit has no raw-buffer step
+            out["goes_with"] = out["goes_with"].replace("its sensor, output size and raw-buffer steps", "its sensor and output size steps")
+            out["level"] = "the stock level bytes are kept (51, Level 5.1), as the %s's %s keeps XAVC S 4K's" % (own, cfg["after"])
+            out["while_applied"][3] = ("the MP4 headers say %dx%d for AVC 3840-wide formats (the encoder step before it, %s, has them; it has no form without them); "
+                                       "Sony's XML says 3840x2160" % (W1, H1, cfg["after"]))
+            out["replaces"] = "ogfilesi2560_%s_v1 in the kit's apply --rate30: every site of that design with the same bytes, and the two 29.97p descriptors and their profiles" % short
+            out["status"] = ("built from the %s 4.00 files and emulated on its own code (build/run_ogfile_emu_%s.py --rate30); 29.97p in the open gate has never run "
+                             "on this camera" % (own, short))
         out_dir.mkdir(exist_ok=True)
         (out_dir / f"{d.name}.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf8", newline="\n")
         for b, ps in by.items():

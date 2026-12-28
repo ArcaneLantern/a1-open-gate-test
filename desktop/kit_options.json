@@ -46,6 +46,7 @@
   "--rate30",
   "--rate60",
   "--panel-3x2",
+  "--hotpixel",
   "--movie-check"
  ],
  "modes": [
@@ -148,6 +149,20 @@
     "screen-putback"
    ],
    "text": "put back only the screen and C3 steps."
+  },
+  {
+   "name": "Hot pixel fix apply (untested)",
+   "args": [
+    "hotpixel"
+   ],
+   "text": "OFFLINE-EMULATED ONLY — not yet tested on physical hardware. Optional RAM-only hot/dead-pixel fix (ddxbase_a1_v1): read-only check, then D16 (ddxcopy cave 0xb11d90), E16 (hook 0x7d63f0), F16 (ddxbase cave 0xb11f4c), G16 (hook 0x7d6ca0) in ONE USB session. Run from a cold boot before open_gate_apply (or use apply --hotpixel). No flash writes; battery out for 10 seconds restores stock."
+  },
+  {
+   "name": "Hot pixel fix putback",
+   "args": [
+    "hotpixel-putback"
+   ],
+   "text": "put back only the optional hot/dead-pixel fix (G17 -> F17 -> E17 -> D17: hooks undone before caves are zeroed)."
   },
   {
    "name": "Test5 bottom band",

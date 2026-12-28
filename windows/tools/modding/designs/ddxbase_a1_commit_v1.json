@@ -1,0 +1,35 @@
+{
+ "design": "ddxbase_a1_commit_v1",
+ "build": "a1_400",
+ "camera": "ILCE-1 (A1), firmware 4.00",
+ "title": "Branch at 0x7d6ca0 sending Sony's defect-list load through ddxbase_a1_cave_v1 (0xb11f4c).",
+ "kind": "ram_words",
+ "artifact": "cpapp-b.bin 4.00 (ILCE-1), RAM only: no flash write",
+ "artifact_sha256": "5c8528f46f5a8aa49179089c82b5944ef6b260a859e30a93f53a9b46c4208b12",
+ "generated_by": "windows/tools/modding/a1/build_ddxbase_a1.py",
+ "status": "OFFLINE-EMULATED ONLY \u2014 not yet tested on physical hardware",
+ "summary": {
+  "sites": 1,
+  "bytes": 4,
+  "guards": 2,
+  "note": "Apply LAST (after ddxbase_a1_cave_v1); put back FIRST (before ddxbase_a1_cave_v1)."
+ },
+ "sites": [
+  {
+   "ram_address": "0x7d6ca0",
+   "old": "2b46fff7",
+   "new": "3bf354b9"
+  }
+ ],
+ "guards": [
+  {
+   "ram_address": "0x7d6c90",
+   "bytes": "0ef840460df7fcfefff775f941465a46"
+  },
+  {
+   "ram_address": "0x7d6ca4",
+   "bytes": "e4fa0fb0bde8000ff0bdf0b503af4df8"
+  }
+ ],
+ "restore": "put back commit before cave (G17 -> F17 -> E17 -> D17), or cold boot (battery out for 10 seconds)"
+}

@@ -76,10 +76,12 @@ MAGNIFIER = {"a1_400": ((0x348B0C, "22f00700"),),       # bic r0, r2, #7
                           (0x3D4B64, "94f8a606"), (0x3D4B6C, "91fbf0f1"), (0x3D4B70, "01fb00f5"))}      # ldrb r0 / sdiv r1, r1, r0 / mul r5, r1, r0
 # what ran on a camera (evidence/a1/tester_*, evidence/a1m2/tester_*): design -> True = ran, False = restarted
 RAN = {"fhband_a1m2_v1": True, "ogsq_a1m2_v1": False, "ogbb_a1m2_v1": False, "ogm2_a1m2_v1": False, "fhband_a1m2_v2": True, "ogsq_a1m2_v2": True,
-       "ogm2_a1m2_v2": False, "fhband_a1m2_v3": True, "ogsq_a1m2_v4": False, "ogsq_a1_v1": False, "ogbb0_a1_v1": True, "ogbb16_a1_v1": False}
+       "ogm2_a1m2_v2": False, "fhband_a1m2_v3": True, "ogsq_a1m2_v4": False, "ogsq_a1_v1": False, "ogbb0_a1_v1": True, "ogbb16_a1_v1": False,
+       "ogsq_a1m2_v5": True, "ogsq_a1_v5": True, "ogh2880_a1_v5": True}
 # False = bands or a colour cast: fhband v1 every 30 rows (measured in the clip of 2026-11-26), ogbb0 "faint interlaced-looking lines" in live view
 # (2026-11-30), v2 every 4 rows with a strong blue cast, fhband v3 every 30 rows
-CLEAN = {"fhband_a1m2_v1": False, "ogbb0_a1_v1": False, "fhband_a1m2_v2": False, "ogsq_a1m2_v2": False, "fhband_a1m2_v3": False}
+CLEAN = {"fhband_a1m2_v1": False, "ogbb0_a1_v1": False, "fhband_a1m2_v2": False, "ogsq_a1m2_v2": False, "fhband_a1m2_v3": False,
+         "ogsq_a1m2_v5": True, "ogsq_a1_v5": True, "ogh2880_a1_v5": True}
 MAPS, MAP_WORDS, MAP_ROW, MAP_PERIOD = (0x948, 0x94C, 0x950), 0x958, 0x95E, 60           # the autofocus pixels' rows; the period in physical rows
 RECORD, RULE_FIELDS = 0xBB8, 268                        # a picture record's length; its pair's fields that follow a row count in all six stock settings
 OTHER_FAULT = {"ogm2_a1m2_v2", "ogsq_a1m2_v4"}          # restarted although no stage waits for a missing row: the mode swap has another fault, v4's is not known
@@ -354,7 +356,7 @@ def require(G, sites, modes, label="", old=False, raw_pair=True, stock_margin=Fa
     """For the builders, in every one of the modes: no stage may wait for a row the sensor does not send; the picture window starts on the sensor's 8-row
     step; the picture lies where its record places it on the maps of the autofocus pixels; no record field keeps another frame's row count; and the pair
     for RAW output over HDMI keeps its empty fields (raw_pair=False: not asked, for the mode swap, which fills them all). old = a design of 2026-12-24 or
-    12-25, rebuilt as it was (only the first of these). stock_margin = v5, which keeps the stock margin in the 16 fields v2 kept it in, and there only.
+    12-25, rebuilt as it was (only the first of these). stock_margin = v5 and v6, which keep the stock margin in the 16 fields v2 kept it in, and there only.
     inside = the window must lie in the rows Sony's own modes read. Returns one mode's rows."""
     r = None
     for m in modes:
@@ -390,7 +392,7 @@ def main():
             agree += "" if seen is None else " (another fault than missing rows)" if f.stem in OTHER_FAULT else " = as the rules say" if good else "  !! THE RULES SAY OTHERWISE"
             ok &= good
             blue = blue + outside(r)
-            left_text = [] if not left else ["%d margin fields kept at the stock 8 on purpose, as in v2" % len(left)] if f.stem.endswith("_v5") and only_stock_margin(G, left) else \
+            left_text = [] if not left else ["%d margin fields kept at the stock 8 on purpose, as in v2" % len(left)] if f.stem.endswith(("_v5", "_v6")) and only_stock_margin(G, left) else \
                         ["%d record fields with another frame's row count" % len(left)]
             print("   %-20s sent %4d  picture stage %4d  autofocus stage %4d  -> %s%s"
                   % (f.stem, r["sent"], r["picture_stage_waits_for"], r["autofocus_stage_waits_for"], "; ".join(bad + blue + left_text

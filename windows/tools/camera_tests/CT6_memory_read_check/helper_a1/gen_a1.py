@@ -11,8 +11,8 @@ helper_fx30/gen_fx30.py with this build's files, designs and addresses (modding/
 the helper compares against is taken here from the extracted 4.00 update and from modding/designs/{ogsq_a1_v5, outsz2560_a1_v1,
 ogfile2560_hs_s_a1_v2, lcdfill_a1_v1}.json. The helper holds no other constant about the camera except the addresses listed at the top of
 this file.
-  - The sensor design's 18 table/record/matrix sites are hard sites (stock or target, counted). The real-rows alternative (ogh2880_a1_v5)
-    has the same table and matrix bytes and other record bytes: its records read OTHER here (R5's own result says what it wrote).
+  - The sensor design's 18 table/record/matrix sites are hard sites (stock or target, counted). The real-rows alternative (ogh2880_a1_v6)
+    has the same table and matrix bytes and other picture-record bytes: its picture records read OTHER here (R5's own result says what it wrote).
     Test 7 (fhband_a1_v4) writes four of the eight matrix cells, two of them with another value: while it is applied those read OTHER and
     the verdict is NOT READY, as it should be (put test 7 back, or battery out, before the full apply).
   - The four stored drive-parameter records are soft sites: the camera computes them at start-up (NTSC or PAL table) and keeps run-time
@@ -47,7 +47,7 @@ ID_PAGES = (0x128000, 0x256000, 0x348000, 0x897000)
 MATRIX, MATRIX_ROWS, MROW, COLMAP, IDS, NMODES = 0xFC60D0, 100, 32, 0xFC6D70, 0xCA6B8C, 44
 RECS, REC = 0x20DAE9C, 0x15C
 SIZE_TABLE = 0x14B7714
-DESIGNS = ("ogsq_a1_v5", "outsz2560_a1_v1", "ogfile2560_hs_s_a1_v2", "lcdratio32_a1_v1", "ogh2880_a1_v5", "lcdfill_a1_v1")
+DESIGNS = ("ogsq_a1_v5", "outsz2560_a1_v1", "ogfile2560_hs_s_a1_v2", "lcdratio32_a1_v1", "ogh2880_a1_v6", "lcdfill_a1_v1")
 STEPS_NOT_LISTED = ("ogfile2560_hs_s_a1_v3", "ogfilesi2560_a1_v2", "ogfile2560r60_a1_v1")      # M19, J19 (I19's places are J19's) and H19
 UNIT, DESC, DSIZE, CLIP, NDESC = 0x38FB98, 0x38FC38, 0x90, 0x38DDEC, 689    # build_ogfile (a1_400; A1_PORT_ENCODER.md)
 PANEL_REAR, PANEL_EVF = 0x1585F60, 0x1586090          # rear panel type byte and the viewfinder's (2 = 4:3 expected on both; A1_PORT_SCREEN.md)
@@ -67,6 +67,7 @@ OPEN_GATE_COLUMN = 2
 WINDOW_CELLS = (("picture_on", 13), ("picture_start_lo", 3), ("picture_start_hi", 4), ("picture_rows4_lo", 5), ("picture_rows4_hi", 6),
                 ("autofocus_start", 8), ("autofocus_half_height", 9), ("autofocus_reg_0x5d", 18))
 TEST7 = "fhband_a1_v4"
+STOCK_RATIO = "ogbb_a1_v5"                           # its stored records = the open gate's without the vertical step 27/16 (+6, +7)
 
 
 def c_bytes(b):
@@ -99,6 +100,7 @@ def main():
     og, oz, fl, sc, rr, s32 = (design(n) for n in DESIGNS)
     sha_cp = hashlib.sha256(cp).hexdigest()
     assert og["artifact_sha256"] == sha_cp == rr["artifact_sha256"] and og["build"] == "a1_400"
+    assert og["stored_records"] == rr["stored_records"]                       # the real rows since v6: both forms have the vertical step 27/16
     assert fl["artifact_sha256"] == {"libmpr.so": hashlib.sha256(lm).hexdigest(), "av-cam.bin": hashlib.sha256(av).hexdigest()}
     # the real-rows alternative has the same table and matrix sites (S) as the default, only other record bytes (R)
     assert [(p["addr"], p["old"], p["new"]) for p in og["patches"] if p["kind"] == "S"] == [(p["addr"], p["old"], p["new"]) for p in rr["patches"] if p["kind"] == "S"]
@@ -221,7 +223,7 @@ def main():
            "matrix_row_bytes": MROW, "matrix_columns": 28, "matrix": matrix, "column_map": list(struct.unpack_from("<%dI" % NMODES, cp, COLMAP - BASE)),
            "mode_ids": [hex(x) for x in ids], "records_address": hex(RECS), "record_size": REC, "shadow_first": hex(shadow0),
            "emulated_stock_records": {m: v["record"] for m, v in emu.items()}, "size_table_address": hex(SIZE_TABLE),
-           "stored_records_design": og["stored_records"], "stored_records_design_real_rows": rr["stored_records"], "open_gate_column": OPEN_GATE_COLUMN,
+           "stored_records_design": og["stored_records"], "stored_records_design_stock_ratio": design(STOCK_RATIO)["stored_records"], "open_gate_column": OPEN_GATE_COLUMN,
            "window_cells": cells,
            "window": {"stock_height": 2430, "design_height": og["summary"]["window"][1],
                       "record_offsets": {"height": "0x62", "pdaf_rows": "0x88", "lc4": "0xf2", "band": "0xfe", "readout_length": "0x13e",

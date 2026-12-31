@@ -33,7 +33,7 @@ drain() { for P in "${PIDS[@]}"; do wait "$P"; done; PIDS=(); }
 build() { "${CC[@]}" "$@" & PIDS+=($!); if [ ${#PIDS[@]} -ge 6 ]; then drain; fi; }
 SENSOR=(-DDESIGN_LABEL=SITES_DESIGN -DIMAGER=0x13399e0UL -DCTRL_DRVPARAM=0x684U -DREC=0x15cU)
 for L in 5 6; do
-  for PAIR in L:ogsq_a1_v5 R:ogh2880_a1_v5 T:ogbb_a1_v5; do
+  for PAIR in L:ogsq_a1_v5 R:ogh2880_a1_v6 T:ogbb_a1_v5; do
     S="${PAIR%%:*}"; D="${PAIR##*:}"
     build -DLEVEL=$L "-DSITES_H=\"expected_sites_$D.h\"" "${SENSOR[@]}" readcheck.c "$SEN" -o "$H/libJit_a1_$S$L.so"
   done

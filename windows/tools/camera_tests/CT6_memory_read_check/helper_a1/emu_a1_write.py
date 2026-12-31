@@ -11,7 +11,7 @@ helper_fx30/emu_fx30_write.py with this camera's models and steps, plus the FX3 
 A7S III kit's C3-routine cases (helper_s3/emu_s3_write.py):
   - coprocessor transfers must be whole 64-byte lines to or from the allocated buffer; a transfer TOWARDS the coprocessor may change only
     bytes of a listed site, and only to that site's stock or new bytes (of the variant in use);
-  - L5/L6 (ogsq_a1_v5), R5/R6 (ogh2880_a1_v5) and T5/T6 (ogbb_a1_v5, test5): the sensor object 0x13399e0 -> control -> +0x684 -> parameter
+  - L5/L6 (ogsq_a1_v5), R5/R6 (ogh2880_a1_v6) and T5/T6 (ogbb_a1_v5, test5): the sensor object 0x13399e0 -> control -> +0x684 -> parameter
     object {vtable, 44, ids, 0, records} -> the 0x15c-byte stored records; the four modes the designs change (0x820, 0x2820, 0x8c0, 0x28c0) hold the A1's
     emulated stock records of one timing system (build/emu_drvparam.py a1_400 with the 60 Hz or the 50 Hz table), the others a filler.
     readcheck.c's MULTI_REC path must pick the variant every record holds and refuse a camera whose records agree on none;
@@ -161,8 +161,8 @@ def main():
                 return False
         return True
 
-    # ---- L5 / L6 (ogsq_a1_v5), R5 / R6 (ogh2880_a1_v5), T5 / T6 (ogbb_a1_v5, test5): 18 sites and the four stored records, NTSC or PAL
-    des = {"L": design("ogsq_a1_v5"), "R": design("ogh2880_a1_v5"), "T": design("ogbb_a1_v5")}
+    # ---- L5 / L6 (ogsq_a1_v5), R5 / R6 (ogh2880_a1_v6), T5 / T6 (ogbb_a1_v5, test5): 18 sites and the four stored records, NTSC or PAL
+    des = {"L": design("ogsq_a1_v5"), "R": design("ogh2880_a1_v6"), "T": design("ogbb_a1_v5")}
 
     def recs_of(d):
         return {s: {int(m, 16): (RECS + v["index"] * REC, bytes.fromhex(v[s]["stock"]), bytes.fromhex(v[s]["design"])) for m, v in d["stored_records"].items()}
@@ -202,7 +202,7 @@ def main():
     def state(mem, kind, system):
         vals = [(mem.read(a, 1)[0], pr) for a, pr in allowed_for(kind, system).items()]
         return "stock" if all(v == pr[0] for v, pr in vals) else "new" if all(v == pr[1] for v, pr in vals) else "mixed"
-    for kind, (sa, sb), title in (("L", ("L5", "L6"), "ogsq_a1_v5"), ("R", ("R5", "R6"), "ogh2880_a1_v5"), ("T", ("T5", "T6"), "ogbb_a1_v5")):
+    for kind, (sa, sb), title in (("L", ("L5", "L6"), "ogsq_a1_v5"), ("R", ("R5", "R6"), "ogh2880_a1_v6"), ("T", ("T5", "T6"), "ogbb_a1_v5")):
         La, Lb = lib(sa), lib(sb)
         nsites = len(des[kind]["patches"])
         for system in ("ntsc", "pal"):
@@ -252,7 +252,7 @@ def main():
     for old_name in ("ogsq_a1_v1", "ogh2880_a1_v1", "ogbb_a1_v1", "ogbb0_a1_v1", "fhband_a1_v1",
                      "ogsq_a1_v2", "ogh2880_a1_v2", "ogbb_a1_v2", "fhband_a1_v2",
                      "ogsq_a1_v3", "ogh2880_a1_v3", "ogbb_a1_v3", "fhband_a1_v3",
-                     "ogsq_a1_v4", "ogh2880_a1_v4", "ogbb_a1_v4"):
+                     "ogsq_a1_v4", "ogh2880_a1_v4", "ogbb_a1_v4", "ogh2880_a1_v5"):
         old_d = design(old_name)
         mem = camera()
         words = "patches" not in old_d                    # the last kit's test 7: matrix words only

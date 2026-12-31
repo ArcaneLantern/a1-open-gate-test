@@ -11,7 +11,7 @@ Made from helper_fx30/gen_fx30_write.py (the sensor design writes several stored
 MULTI_REC switch), helper_fx3/gen_fx3_write.py (the XAVC S-I step, levels 19/20 again) and helper_s3/gen_s3_write.py (the C3 routine in
 appFw.so, levels 19/20 with MP_LIB "appFw.so"). The A1's designs (modding/A1_PORT.md and its part notes):
   expected_sites_ogsq_a1_v5.h              levels 5/6 (L5/L6): 18 table/record/matrix sites and the four stored records (0x820, 0x2820, 0x8c0, 0x28c0)
-  expected_sites_ogh2880_a1_v5.h           levels 5/6 (R5/R6): the real-rows alternative, the same sites with other record bytes
+  expected_sites_ogh2880_a1_v6.h           levels 5/6 (R5/R6): the real-rows alternative, the same sites with other picture-record bytes
   expected_sites_ogbb_a1_v5.h              levels 5/6 (T5/T6, test5): the full design's sensor side with the stock-size 2,446-row stage taken from
                                              active row 444 (the bottom band): the same 18 sites and four stored records as L5, other record bytes
   expected_words_fhband_a1_v4.h            levels 16/17 (P16/P17, test7): only four of the PICTURE window's register-matrix cells of the 4K modes' column,
@@ -296,7 +296,7 @@ def subset_checks():
 
 
 if __name__ == "__main__":
-    for n in ("ogsq_a1_v5", "ogh2880_a1_v5", "ogbb_a1_v5"):
+    for n in ("ogsq_a1_v5", "ogh2880_a1_v6", "ogbb_a1_v5"):
         print("sites header %s:" % n, sites_header(n))
     for n in ("outsz2560_a1_v1", "lcdratio32_a1_v1", "lcdfill_a1_v1", "fhband_a1_v4"):
         print("words header %s:" % n, words_header(n))

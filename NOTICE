@@ -79,16 +79,21 @@ additional terms above cover Arcane Lantern's material. Thank you to:
                           A1, with the full logs (issue 2)
   rrm30008                the first clean 3:2 clip on an A1 (kit 0.13),
                           with a stock clip of the same scene and the
-                          full logs (issue 2)
+                          full logs; running kit 0.14 at 24p with
+                          autofocus, at 30p and at 60p; and finding the
+                          setting that freezes the camera (issue 2)
   hehemetaball-stack      asking for 29.97p, with a reading of the designs
-                          that named what was missing (issue 3)
+                          that named what was missing, and running kit
+                          0.14 at 24p and 30p (issue 3); measuring the
+                          bright dots with the lens cap on (issue 4); and
+                          the first run of the real-rows version (issue 5)
   patrickronaghi          the tripod comparison on an A1 II which showed
                           that the picture had not moved (A1 II kit,
                           issue 2)
   jacky5ting-ops          running test 7, the open gate and test 6 of kit
                           5.0, test 7 of kit 5.2 and the open gates of kits
-                          5.3, 5.4 and 5.5 on an A1 II, the first clean 3:2
-                          clips among them, a stock and an open-gate clip of
+                          5.3 to 5.6 on an A1 II, the first clean 3:2 clips
+                          and 60p among them, a stock and an open-gate clip of
                           the same wall, and measuring the bands in the
                           clips; showing what is left of the open gate after
                           a sleep; asking for 59.94p; and finding four faults
@@ -96,6 +101,10 @@ additional terms above cover Arcane Lantern's material. Thank you to:
                           given for a restart, "in place" without full
                           agreement, and an exit code of 0 without a closing
                           check (A1 II kit, issue 4)
+  marcusguacamole         finding, on an A1 II, that a PAL camera loses a
+                          part of the open gate on the way from still
+                          images into Movie, with the dumps of both ways
+                          (A1 II kit, issue 5)
   Maximapple              keeping the device serial number out of the
                           session log (pull request 1); comparing the
                           sensor tables of the A1 and the A1 II (issue 2);

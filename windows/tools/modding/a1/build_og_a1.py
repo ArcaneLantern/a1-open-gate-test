@@ -47,8 +47,15 @@ black rows, 2 lead, 6 + 2880 + 6, 0 trailing; first stage 4332 x 2892 with 4 row
 covers physical rows 87 .. 5,878, inside the rows Sony's own full-height modes read (82 .. 5,889; v4 started at 79). The 16 fields for the margin above the
 picture stay at the stock 8, as in v2: a later version may correct them, one step at a time. The RAW-over-HDMI pair keeps its empty fields empty, as in v4.
 87 is on the 8-row step; the three stock starts of this sensor mode also agree in steps of 16 (15 mod 16, 87 is 7). What v2 recorded repeats every 8 sensor rows, so 8 should
-do. If v5 shows a pattern that repeats every 16 sensor rows, the start to try next is 95 (rows 95 .. 5,886). v5 has not run on a camera.
-  --v1, --v2, --v3, --v4  the old designs, byte for byte (--v1 also for --bottom-rows N)     --out DIR   write the design and its evidence there instead
+do. If v5 shows a pattern that repeats every 16 sensor rows, the start to try next is 95 (rows 95 .. 5,886). v5 records clean clips on both bodies
+(A1 II since 26 December 2026, A1 since 28 December).
+
+Version 6 (2026-12-31, only with --real-rows, and the default there): the real rows of v1 to v5 kept the stock vertical sampling ratio, 2/1, in the stored records. The camera's
+resize calculation (A1 II 0xbced5c, A1 0xa2795e) works out from that ratio how many rows make a 16:9 picture: with 2/1 it takes the middle 4320 x 2430 of the 4320 x 2880 front
+end and makes 2,560 rows of them, so a clip has the normal 16:9 framing and everything in it is 1.185 times too tall (build/emu_fit_rows_a1.py). v5's one recording (6 seconds on an A1,
+30 December 2026) was judged by its bands, its colours and the seam only. v6 is v5 with the squeezed form's ratio, 27/16 over 2/1: the calculation then takes all 2,880 rows, in
+the right shape. Its stored records are those of ogsq v5, its tables and picture records those of ogh2880 v5; both have recorded, the two together have not run on a camera.
+  --v1, --v2, --v3, --v4  the old designs, byte for byte; --real-rows --v5 that one (--v1 also for --bottom-rows N)     --out DIR   write the design and its evidence there instead
 """
 import hashlib
 import json
@@ -80,7 +87,8 @@ V1 = "--v1" in sys.argv                               # the designs of 2026-11-2
 V2 = "--v2" in sys.argv                               # the designs of 2026-12-24, byte for byte (blue cast and bands on the A1 II: a1_rows.py)
 V3 = "--v3" in sys.argv                               # the designs of 2026-12-25, byte for byte (16 record fields with the stock margin: a1_rows.py)
 V4 = "--v4" in sys.argv                               # the designs of 2026-12-26, byte for byte (kit 5.3 / 0.11; they restart the camera, cause not known)
-VER = 1 if V1 else 2 if V2 else 3 if V3 else 4 if V4 else 5
+V5 = "--v5" in sys.argv                               # --real-rows as built on 2026-12-26, byte for byte (its picture is 1.185 times too tall)
+VER = 1 if V1 else 2 if V2 else 3 if V3 else 4 if V4 else 6 if REAL and not V5 else 5
 OUTDIR = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else None         # write the design and its evidence there
 assert V1 or LADDER is None, "the ladder's rungs are v1 designs: add --v1"
 BOTTOM_ROWS = LADDER if LADDER is not None else (450 if V1 else 444)      # the stage starts so many rows below its stock place; from v2
@@ -89,7 +97,8 @@ if V1:
     NAME = ("ogbb_a1_v1" if BOTTOM_ROWS == 450 else "ogbb%d_a1_v1" % BOTTOM_ROWS) if BOTTOM else "ogh2880_a1_v1" if REAL else "ogsq_a1_v1"
 else:
     NAME = ("ogbb_a1" if BOTTOM else "ogh2880_a1" if REAL else "ogsq_a1") + "_v%d" % VER
-BUILD_IDS = {"ogsq_a1_v5": "6c2685449da33981b50a127941d4cd51", "ogh2880_a1_v5": "d6643e155754303282cb3d6781ee162b",
+BUILD_IDS = {"ogh2880_a1_v6": "db05182560cce22905d0e68d598ea7e4",
+             "ogsq_a1_v5": "6c2685449da33981b50a127941d4cd51", "ogh2880_a1_v5": "d6643e155754303282cb3d6781ee162b",
              "ogbb_a1_v5": "dae5995b1417a1423377a6c87ce8aea3",
              "ogsq_a1_v4": "3125a0b06cdaa1360977488906c5c335", "ogh2880_a1_v4": "a0cd29627a08643294b071a2c6c219a5",
              "ogsq_a1_v3": "89d114f53e0886a99a8570de983fcb7d", "ogh2880_a1_v3": "9f0ae32c949d62ac26e72a95a176f230",
@@ -100,7 +109,8 @@ TITLES = {
     "squeeze": "A1 open gate, sensor side: 4320 x 2880 (3:2, 2x2 binned, full height by the sensor's own picture window) in modes 0x820/0x2820/0x8c0/"
                "0x28c0, first stage 4332 x " + str(2888 if VER in (3, 4) else 2892) + " squeezed into the stock 4320 x 2430 front end, vertical sampling ratio 27/32",
     "real": "A1 open gate, sensor side: 4320 x 2880 (3:2, 2x2 binned, full height by the sensor's own picture window) in modes 0x820/0x2820/0x8c0/"
-            "0x28c0, first stage 4332 x " + str(2888 if VER in (3, 4) else 2892) + ", every row kept by the first scaler (4320 x 2880 front end)",
+            "0x28c0, first stage 4332 x " + str(2888 if VER in (3, 4) else 2892) + ", every row kept by the first scaler (4320 x 2880 front end)"
+            + (", vertical sampling ratio 27/32" if VER == 6 else ""),
     "bottom": "A1 diagnostic: the sensor sends the full height (its own picture window), the stage keeps its stock size and is taken " + str(BOTTOM_ROWS) + " rows further "
               "down: a normal 16:9 picture whose framing moves DOWN by about 9 % of the picture height"}
 WHY3 = ("v2's picture window starts at physical row 83, 4 rows off the step the sensor takes its start on (7 mod 8 in this sensor mode). On an A1 II (kit "
@@ -114,6 +124,12 @@ if BOTTOM:
             "Everything else is v3's")
 WHY5 = ("v4 restarted an A1 II twice (kit 5.3) where v2 had recorded (kit 5.0). v4 differs from v2 in the start row, the margins and 16 record fields, so which of them did it is "
         "not known. v5 is v2 with only the window's start row changed, 83 -> 87 (on the sensor's 8-row step), and the places that name that row")
+WHY6 = ("v1 to v5 kept the stock vertical sampling ratio, 2/1, in the stored records: the camera's resize calculation then takes the middle 4320 x 2430 of the 4320 x 2880 front end and makes "
+        "2,560 rows of them, so the clip has the normal 16:9 framing and is 1.185 times too tall (build/emu_fit_rows_a1.py). v6 is v5 with 27/16 over 2/1, as in the squeezed form")
+NOT_SHOWN6 = ["that it runs: ogh2880 v5, the same but for the ratio, recorded 6 seconds on an A1 (30 December 2026), and ogsq v5, which has these stored records, records on both bodies; the two "
+              "together have not run on a camera",
+              "what the stock margin (8 rows) in 16 fields of each picture-record pair does; this frame has 6 (left as in v2 on purpose, build/a1_rows.py)",
+              "autofocus at full height (the autofocus layouts stay stock, as on the bodies whose open gate works)", "anything else on a camera"]
 NOT_SHOWN5 = ["that it runs: v2, the same but for the start row, recorded on an A1 II, but this design has not run on a camera",
               "a clean picture: v2's blue cast and bands every 8 sensor rows are put down to its start row; test 7 v3, on the 8-row step, had neither, at the stock height",
               "that a step of 8 rows is enough: the three stock starts of this sensor mode also agree in steps of 16, and 87 does not (what v2 recorded repeats every 8 rows)",
@@ -154,7 +170,7 @@ NEW_H = 2880
 # v3: the start on the sensor's 8-row step (79, not 83), with the frame of the 2x2 crop mode 0x7e0 (6, 4, .., 4, 0). The stage's first row is binned
 # row BAND = 2, counted from physical row 91 as crop [3] does in every stock mode, so LC [4] = 91 + 2 x BAND = 95; 2,888 stage rows. The window covers
 # physical rows 79 .. 5,870; its first 4 are never sent, and Sony's full-height live-view modes send rows from 82 on and up to 5,889.
-# v5: the frame of v2 with the start on the 8-row step (87): the stage's first row is binned row 2, LC [4] = 95; the window covers rows 87 .. 5,878.
+# v5 and v6: the frame of v2 with the start on the 8-row step (87): the stage's first row is binned row 2, LC [4] = 95; the window covers rows 87 .. 5,878.
 ROWS = {1: (2, 8, NEW_H, 8, 2), 3: (6, 4, NEW_H, 4, 0), 4: (6, 4, NEW_H, 4, 0)}.get(VER, (2, 6, NEW_H, 6, 0))
 BAND = 2 if VER >= 3 else 0
 LC4 = 91 + 2 * BAND
@@ -171,7 +187,8 @@ MATRIX_EDITS = AF_EDITS if V1 else {**AF_EDITS, **window_edits(WIN_A, WIN_B)}
 CELL_NAMES = {0x20: "window start block", 0x24: "window half-height n", 0x90: "33 + n"} if V1 else {
     0x20: "autofocus rows: start block", 0x24: "autofocus rows: half-height n", 0x90: "autofocus rows: 33 + n", 0x0C: "picture window: start, low byte",
     0x10: "picture window: start, high bits", 0x14: "picture window: rows / 4, low byte", 0x18: "picture window: rows / 4, high bits", 0x38: "picture window: on"}
-PAV = (2, 1) if (REAL or BOTTOM) else (27, 16)                     # stored record +6/+7 over +4/+5 = 2/1: 27/32 (real rows: stock 2/1)
+STOCK_RATIO = BOTTOM or (REAL and VER < 6)             # the real rows of v1 to v5 kept it by mistake; the bottom band is a 16:9 picture and needs it
+PAV = (2, 1) if STOCK_RATIO else (27, 16)              # stored record +6/+7 over +4/+5 = 2/1: 27/32, so that the resize calculation takes every row
 STOCK_OUT = (4320, 2430)
 OUT = (4320, 2880) if REAL else STOCK_OUT              # the first scaler's picture (the front end)
 
@@ -253,7 +270,7 @@ def check_sensor_facts():
         assert cell(off, MCOL) == old, (hex(off), cell(off, MCOL))
     assert AF_EDITS[0x90][1] == 33 + 30
     if not V1:
-        assert (WIN_A, WIN_B) == {2: (83, 724), 5: (87, 724)}.get(VER, (79, 724)) and (MATRIX_EDITS[0x18][0], MATRIX_EDITS[0x14][0]) == (6, 0xB2)
+        assert (WIN_A, WIN_B) == {2: (83, 724), 5: (87, 724), 6: (87, 724)}.get(VER, (79, 724)) and (MATRIX_EDITS[0x18][0], MATRIX_EDITS[0x14][0]) == (6, 0xB2)
         R.check_stock(sys.modules[__name__])
     sel, _ = S.records(BUILD)
     for p, modes in USES.items():
@@ -320,7 +337,7 @@ TERMS = {"H": lambda g: g[0], "p": lambda g: g[1], "row": lambda g: g[2], "band"
 CANDS = [("H", Fr(1)), ("H", Fr(1, 2)), ("H", Fr(1, 4)), ("H+row", Fr(1)), ("H+row", Fr(1, 2)), ("row", Fr(1)), ("row", Fr(1, 2)),
          ("p", Fr(1)), ("p", Fr(1, 2)), ("H+row+p", Fr(1)), ("p+row", Fr(1)), ("band", Fr(1)),
          ("act", Fr(1)), ("act", Fr(1, 2)), ("act", Fr(1, 4)), ("first", Fr(1)), ("first", Fr(1, 2)), ("act+first", Fr(1))]
-CANDS += [("margin", Fr(1))] if VER == 4 else []        # the margin above the picture alone (stream-0 [12]): the 16 fields v2, v3 and v5 leave stock
+CANDS += [("margin", Fr(1))] if VER == 4 else []        # the margin above the picture alone (stream-0 [12]): the 16 fields v2, v3, v5 and v6 leave stock
 OUTCANDS = [(t, k) for t in ("W", "oW", "oH") for k in (Fr(1), Fr(1, 2), Fr(1, 4), Fr(1, 8))]
 ROUND = {"floor": lambda v, m: (v // m) * m, "ceil": lambda v, m: -((-v) // m) * m, "near": lambda v, m: ((v + Fr(m, 2)) // m) * m}
 
@@ -491,7 +508,7 @@ def main():
     rows = None
     if not V1:              # no stage may wait for a row the sensor does not send; here every count is the same: 283 + 12 + 2,894 = 3,189 rows
         new_sites = [(int(s["addr"], 16), bytes.fromhex(s["new"])) for s in sites]
-        rows = R.require(sys.modules[__name__], new_sites, MODES, NAME, old=V2 or V3, stock_margin=VER == 5 and not BOTTOM, inside=VER >= 5)
+        rows = R.require(sys.modules[__name__], new_sites, MODES, NAME, old=V2 or V3, stock_margin=VER >= 5 and not BOTTOM, inside=VER >= 5)
         assert rows["sent"] == rows["tables_count"] == rows["picture_stage_waits_for"] == 283 + 12 + sum(ROWS) and rows["autofocus_rows"] == rows["autofocus_rows_in_record"] == 283, rows
         assert rows["picture_starts_at"] == rows["picture_rows_start_at"] + (2 + BOTTOM_ROWS if BOTTOM else ROWS[0]), rows
         print("rows per frame:", {k: v for k, v in rows.items() if isinstance(v, int)})
@@ -569,7 +586,7 @@ def main():
                                   "pal": {"stock": v["pal"]["stock"], "design": v["pal"]["design"]}} for k, v in recs_out.items()},
            "stored_record_note": "RAM, filled by the camera at start-up from the tables; records base = the drive-parameter object's +0x10 "
                                  "(emulation " + hex(f[0x10]) + ") + index x 0x15c; the write level finds each mode's record through the pointer chain",
-           "stored_record_extra": [] if (REAL or BOTTOM) else [{"offset": "0x6", "old": "02", "new": "%02x" % PAV[0], "note": "vertical sampling ratio, numerator (+4/+5 = 2/1 kept)"},
+           "stored_record_extra": [] if STOCK_RATIO else [{"offset": "0x6", "old": "02", "new": "%02x" % PAV[0], "note": "vertical sampling ratio, numerator (+4/+5 = 2/1 kept)"},
                                    {"offset": "0x7", "old": "01", "new": "%02x" % PAV[1], "note": "vertical sampling ratio, denominator"}],
            "not_shown": ["that the sensor reads 2,880 binned rows in mode 0x14 with s = 1, n = 30 (the window rule holds in every stock column; "
                          "no stock column is 2x2 at full height)",
@@ -586,15 +603,15 @@ def main():
         out["title"] = TITLES["bottom" if BOTTOM else "real" if REAL else "squeeze"]
         out["ported_from"]["how"] = ("the A7 IV's mechanism (full-height read-out, Lrc squeeze, 27/32) rebuilt on this body's own tables and records; the window is "
                                      "the sensor's own picture window in the 4K sensor mode (the A7 IV switched modes)")
-        out["replaces"] = {"design": NAME.replace("_v3", "_v2"), "why": WHY3} if VER == 3 else {"design": NAME.replace("_v4", "_v3"), "why": WHY4} if VER == 4 else {"design": NAME.replace("_v5", "_v4"), "why": WHY5} if VER == 5 else {"design": NAME.replace("_v2", "_v1"), "why": "v1 moved only the autofocus rows: the sensor kept sending its 16:9 band while the tables "
+        out["replaces"] = {"design": NAME.replace("_v3", "_v2"), "why": WHY3} if VER == 3 else {"design": NAME.replace("_v4", "_v3"), "why": WHY4} if VER == 4 else {"design": NAME.replace("_v5", "_v4"), "why": WHY5} if VER == 5 else {"design": NAME.replace("_v6", "_v5"), "why": WHY6} if VER == 6 else {"design": NAME.replace("_v2", "_v1"), "why": "v1 moved only the autofocus rows: the sensor kept sending its 16:9 band while the tables "
                                                                        "waited for the full height, and the camera core restarted itself (build/a1_rows.py)"}
         out["summary"]["first_stage"] = [4332, 2446 if BOTTOM else STAGE_H]
         out["summary"]["sensor"] = {"mode": "0x14 (2x2 binning)", "picture_window": {"on": [0, 1], "start": [382, WIN_A], "rows_div_4": [1714, WIN_B]},
                                     "autofocus_rows": {"start_block": [6, 1], "half_height": [25, 30], "reg_0x5d": [58, 63]}}
         out["summary"]["sensor_lines_read"] = 12 + sum(ROWS)
         out["summary"]["rows_per_frame"] = {k: v for k, v in rows.items() if k != "window" and (VER >= 3 or k != "window_start_off_step") and (VER >= 4 or not k.startswith("autofocus_map"))}
-        out["stored_record_extra"] = [] if (REAL or BOTTOM) else out["stored_record_extra"]
-        out["not_shown"] = NOT_SHOWN3 if VER == 3 else NOT_SHOWN4 if VER == 4 else NOT_SHOWN5 if VER == 5 else ["that the sensor takes a picture window taller than its 16:9 band in mode 0x14 (no stock mode asks for one; the test with the "
+        out["stored_record_extra"] = [] if STOCK_RATIO else out["stored_record_extra"]
+        out["not_shown"] = NOT_SHOWN3 if VER == 3 else NOT_SHOWN4 if VER == 4 else NOT_SHOWN5 if VER == 5 else NOT_SHOWN6 if VER == 6 else ["that the sensor takes a picture window taller than its 16:9 band in mode 0x14 (no stock mode asks for one; the test with the "
                             "window moved but not taller, fhband v2, checks the window registers first)",
                             "the resize fit with 27/16 over 2/1 on this body", "autofocus at full height (the autofocus layouts stay stock, as on the "
                             "bodies whose open gate works)", "anything on a camera"]

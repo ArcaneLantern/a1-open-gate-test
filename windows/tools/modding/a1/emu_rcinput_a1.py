@@ -53,7 +53,7 @@ DES = ROOT / "modding/designs"
 V = next((v for v in ("v1", "v2", "v3", "v4") if "--" + v in sys.argv), "v5")     # the sensor designs' version: v2 = the picture window's own registers (2026-12-24),
                                                     # v3 = its start on the sensor's 8-row step (12-25), v4 = the margin right in every record field (12-26),
                                                     # v5 = v2 with its start on the 8-row step (12-26)
-SQ, RR = f"ogsq_a1_{V}", f"ogh2880_a1_{V}"
+SQ, RR = f"ogsq_a1_{V}", "ogh2880_a1_" + ("v6" if V == "v5" else V)       # the real rows' newest version is v6 = v5 with the vertical step 27/16 in the stored records (12-31)
 SENSOR = (SQ, RR)           # the sensor-side designs of the A1 kit (another builder's: build/build_og_a1.py)
 
 

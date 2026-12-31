@@ -5,7 +5,7 @@
 # never relicense this file or present it as anyone else's work (GPL-3.0-only with the section 7 terms in NOTICE).
 # The camera's own stop in a crash record: worked out by jeromykovatana on the ZV-E10 II (zve10ii-open-gate-test issues 3, 4 and 6; see NOTICE).
 """WHAT THIS SAYS: what a check or a dump of this kit means, in plain words. (2026-12-24; made to be the same file in every kit, apart from line 3.
-This version, 2026-12-28, is in the kits for the A1 and the A1 II first.)
+This version, 2026-12-31, is in the kits for the A1 and the A1 II first.)
 
 Why: a step says DONE after it has read every place back. That holds until the camera restarts: then the steps are gone. A camera can restart by
 itself, and quickly, so a tester sees DONE on one side and stock on the other (zve10ii-open-gate-test issue 17). So a check and a dump end with a
@@ -27,6 +27,11 @@ THE C3 PREVIEW. The routine behind C3 writes the screen step's places itself, al
 
 SLEEP. On the A1 II a sleep or a switch-off put the whole camera core back to stock (the sensor side, the output size and the screen) and left the
 encoder side as it was: a mixed state, not one to record in (26 December 2026, the same issue). Power saving does that by itself.
+
+WORKED OUT AGAIN (2026-12-31; found by marcusguacamole, a1ii-open-gate-test issue 5). A camera can work out its stored records again by itself, from the
+tables in its memory, this kit's among them. On the A1 and the A1 II every change between 50 Hz and 60 Hz does it, so a PAL camera does it on every way
+between Still and Movie. Everything of the step comes through but one value. The runner names what the records read like then (camera(): rebuilt), and the
+text says what has happened and how to apply so that it lasts, because a cold boot and the same run again would only end in the same state.
 
 THE KEPT LOG. The camera core (the coprocessor) keeps a text log at 0xe0000. It outlives a restart, and a crash first writes a record into it:
 registers, stack, task, cause. A start that finds no log writes "Initialize kprint log", a start that finds one "Detect & keep kprint log".
@@ -55,7 +60,8 @@ LONG = 16                                                                    # a
 
 
 def camera(steps, designs, names, parts, records=None, core="camera core", elsewhere=(), elsewhere_words="", others=(), header="the MP4 header heights",
-           own_stop=None, own_stop_from=None, frames=None, stamp=None, switch_clears_log=False, preview=None, preview_steps=(), wider=None, wider_words=""):
+           own_stop=None, own_stop_from=None, frames=None, stamp=None, switch_clears_log=False, preview=None, preview_steps=(), wider=None, wider_words="",
+           rebuilt=None, rebuilt_words=()):
     """What is special to one body, given once by its runner:
     steps              the runner's WRITE_STEPS: {name: (library, sha256, what it does)}
     designs            a function: the content of the design file of a step (what it writes, and where), or None if the file is not there
@@ -74,9 +80,12 @@ def camera(steps, designs, names, parts, records=None, core="camera core", elsew
     preview            a function: {state of the C3 preview: {address: bytes}}, every word that the C3 routine writes in it; empty without its design file
     preview_steps      the screen steps whose places these are: the one for this body's panel first
     wider              {step: the step that it contains}: it writes every place of that one with the same bytes, and more, which a check and a dump do not
-                       look at; wider_words: what those are for, in words"""
-    records, wider = records or {}, wider or {}
-    unknown = [k for k in (*elsewhere, *others, *names, *records, *preview_steps, *wider, *wider.values(), *sum(parts.values(), ())) if k not in steps]
+                       look at; wider_words: what those are for, in words
+    rebuilt            {step: the runner's word for its stored records after the camera has worked them out again by itself}; it is the word of another step
+                       in records, which leaves them like that on purpose. rebuilt_words: the lines that say when the camera does it, and what to do"""
+    records, wider, rebuilt = records or {}, wider or {}, rebuilt or {}
+    unknown = [k for k in (*elsewhere, *others, *names, *records, *preview_steps, *wider, *wider.values(), *rebuilt, *sum(parts.values(), ())) if k not in steps]
+    unknown += [w for w in rebuilt.values() if w not in records.values()]
     assert not unknown, unknown
     return SimpleNamespace(**{k: v for k, v in locals().items() if k != "unknown"})
 
@@ -307,6 +316,17 @@ def agreement(f, steps, cam):
     return what, in_words(seen, held, cam), other, missing
 
 
+def worked_out_again(f, steps, cam):
+    """Whether the camera has worked out the stored records of these steps again by itself, and nothing else is missing: all of them read as that leaves them."""
+    held, records = f.get("steps_held") or {}, f.get("stored_records") or {}
+    seen = [k for k in steps if k in cam.steps and k not in cam.elsewhere]
+    word = next((cam.rebuilt[k] for k in seen if k in cam.rebuilt), None)
+    if word is None or not records or any(k not in held for k in seen):
+        return False
+    return (all(text.startswith(word + " (") for text in records.values()) and not any(held[k]["not read"] for k in seen)
+            and {x for k in seen for x in held[k]["other"]} == {"stored record " + mode for mode in records})
+
+
 def verdict(f, cam):
     """What is in place, from the places alone: "stock" (nothing), "encoder only" (a mixed state: the camera core is back at its own values, the encoder
     side is not), "in place" (each value that is not the camera's own belongs to a step that is there in full), "mixed" (the same, but a part of the
@@ -344,7 +364,7 @@ NOT_CONFIRMED = (">>> APPLIED, BUT NOT CONFIRMED: the closing check did not fini
                  "    before you record: its last lines say whether everything is in place.")
 IF_IT_RESTARTED = "If the camera restarted by itself: plug USB in and run dump_info BEFORE you switch it off or take the battery out. Either can clear the camera's log."
 TRY_AGAIN = ("Please send the newest folders in camera_private: the last one holds what was read just now. To try again: battery out for 10 seconds, switch on",
-             "  in stills mode, and run this once more.")
+             "  with the camera set as at the start of this run (the lines before its questions say how), and run this once more.")
 TO_FIND_OUT = (">>> Then plug USB in again, still in movie mode, and run dump_info BEFORE you switch the camera off or take the battery out: its last lines",
                "    say whether the steps are still in place, or whether the camera restarted by itself.")
 
@@ -372,7 +392,8 @@ def done_means(steps, cam, screen=False):
 
 def closing(f, steps, cam):
     """What the closing session's dump says about the steps just applied: ("in place" (all of it), "encoder only" or "mixed" (a part of the open gate
-    without the others), "partly", "gone", "not known" or "not looked at"; the lines that say so)."""
+    without the others), "worked out again" (the camera has changed the stored records by itself, and only those), "partly", "gone", "not known" or
+    "not looked at"; the lines that say so)."""
     if not looked_at(steps, cam):
         return "not looked at", (
             "This dump does not look at the places of what was applied here. WHAT THIS SAYS, above, tells whether the camera's log holds a crash: then the",
@@ -382,10 +403,13 @@ def closing(f, steps, cam):
         what = "encoder only"
     elif verdict(f, cam) == "mixed" and what == "in place":
         what = "mixed"
+    elif what == "partly" and worked_out_again(f, steps, cam):
+        what = "worked out again"
     unseen = (("  (%s: this dump does not look at the places of those steps.)" % cam.elsewhere_words,) if any(k in cam.elsewhere for k in steps) else ()) + about_wider(steps, cam)
     return what, {
         "in place": ("Everything is still in place: %s." % words, *about_preview(f, cam)) + unseen,
         "partly": ("NOT EVERYTHING IS IN PLACE ANY MORE: %s." % words, holding(other, missing), DO_NOT_RECORD),
+        "worked out again": ("NOT EVERYTHING IS IN PLACE ANY MORE: %s." % words, *cam.rebuilt_words),
         "mixed": ("What was applied here is in place (%s), but the open gate is not whole: %s." % (words, mixed(f.get("steps_held") or {}, cam)), DO_NOT_RECORD),
         "gone": ("THE STEPS ARE NOT IN PLACE ANY MORE: the camera has started again since (WHAT THIS SAYS, above). A clip you record now is an ordinary one.",),
         "encoder only": ("ONLY THE ENCODER SIDE IS STILL IN PLACE, the %s is not: a mixed state (WHAT THIS SAYS, above)." % cam.core, DO_NOT_RECORD),
@@ -463,6 +487,7 @@ def places_in_words(f, cam, applied, now):
         return ["Some places hold values that are not the camera's own, but this cannot say which steps they belong to: %s." % NO_DESIGNS]
     run, out = [k for k in (applied or {}).get("steps", ()) if k in held], []
     is_encoder = lambda k: k.endswith("19")
+    again = bool(run) and worked_out_again(f, run, cam)
     there = [k for k in found(held) if k not in run and not held[k].get("set by C3") and not (is_encoder(k) and any(map(is_encoder, run)))]
     if run:
         what, words, other, missing = agreement(f, run, cam)
@@ -473,7 +498,7 @@ def places_in_words(f, cam, applied, now):
             out += ["NOT KNOWN whether everything that the newest saved run applied is in place (%s): %s. %s" % (which, words, could_not(missing)),
                     "  Do not record yet: run dump_info once more."]
         else:
-            out += ["NOT EVERYTHING that the newest saved run applied is in place (%s): %s." % (which, words), holding(other, missing)]
+            out += ["NOT EVERYTHING that the newest saved run applied is in place (%s): %s." % (which, words), *(cam.rebuilt_words if again else (holding(other, missing),))]
     if there:
         missing = sum(held[k]["not read"] for k in there)
         out.append("%s: %s.%s" % ("Also in place" if run else "In place, every place of each step that this looks at" if not missing else "In place, as far as it could be read",
@@ -486,7 +511,9 @@ def places_in_words(f, cam, applied, now):
             break
         k = max(left, key=lambda k: held[k]["ours"] / held[k]["places"])
         part.append(k)
-        out += ["There in part only: %s." % in_words([k], held, cam), holding(held[k]["other"], held[k]["not read"])]
+        by_itself = worked_out_again(f, [k], cam)
+        again = again or by_itself
+        out += ["There in part only: %s." % in_words([k], held, cam), *(cam.rebuilt_words if by_itself else (holding(held[k]["other"], held[k]["not read"]),))]
     odd = [x for x in loose if x != ENCODER]
     if odd:
         out.append("%d place%s neither the camera's own value nor one of this kit's: %s." % (len(odd), " holds" if len(odd) == 1 else "s hold", listed(odd)))
@@ -494,7 +521,7 @@ def places_in_words(f, cam, applied, now):
         out.append("The encoder side: %s." % encoder_side(f, cam))
     if verdict(f, cam) == "mixed" and not (run and what in ("partly", "gone")):
         out.append("A MIXED STATE: %s." % mixed(held, cam))
-    if loose or part != run or run and what in ("partly", "gone") or verdict(f, cam) == "mixed":
+    if (loose or part != run or run and what in ("partly", "gone") or verdict(f, cam) == "mixed") and not again:              # the lines on that say it themselves
         out.append(DO_NOT_RECORD)
     out += about_preview(f, cam)
     if cam.elsewhere_words:
@@ -646,7 +673,8 @@ def selftest(cam, filler):
     if cam.others:
         made_up[cam.others[0]] = [{"addr": hex(a), "new": theirs.hex()} for a in at]
     cam = SimpleNamespace(**dict(vars(cam), designs=lambda k: {"patches": made_up.get(k, [{"addr": "0x9000", "new": "00"}])},
-                                 records={"L5": "applied"}, names=dict(cam.names, L5="sensor side", L16="output size", L19="encoder side")))
+                                 records={"L5": "applied"}, names=dict(cam.names, L5="sensor side", L16="output size", L19="encoder side"),
+                                 rebuilt={"L5": "applied without the ratio"}, rebuilt_words=("  why the camera does it", "  what to do")))
 
     def facts(states, enc=(6, 101), all_lm=6, all_av=101, neither=0, size="STOCK", record="stock", cam=cam, **dec):
         """states: of L5's three places ("OTHER": the value of the step with other values, "ODD": of none); size: of the output size; enc: how many places of
@@ -747,6 +775,15 @@ def selftest(cam, filler):
     filled = whole(record="other")
     check(closing(filled, plan, cam)[0] == "partly" and "(L5) 3 of 4" in say(filled) and "stored record 0x8c0" in say(filled) and verdict(facts(["STOCK"] * 3, record="other"), cam) == "stock",
           "a stored record with values that are nobody's: not in place for the step that writes it, and no news on a camera at stock")
+    by_itself = "applied without the ratio"
+    f, more, gap = whole(record=by_itself), whole(record=by_itself, size="STOCK"), whole(record=by_itself, size="NOT READ")
+    state, words = closing(f, plan, cam)
+    check(state == "worked out again" and "(L5) 3 of 4 places" in words[0] and words[1:] == cam.rebuilt_words and all(x in say(f) and x in say(f, None) for x in cam.rebuilt_words)
+          and "NOT EVERYTHING that the newest saved run applied" in say(f) and "There in part only: sensor side (L5) 3 of 4" in say(f, None)
+          and not any(DO_NOT_RECORD in x or "Holding something else" in x for x in (" ".join(words), say(f), say(f, None))),
+          "a stored record that the camera has worked out again by itself, and nothing else missing: it says why, and what to do so that it lasts")
+    check(all(closing(x, plan, cam)[0] == "partly" and DO_NOT_RECORD in closing(x, plan, cam)[1] and DO_NOT_RECORD in say(x) and cam.rebuilt_words[0] not in say(x) for x in (more, gap)),
+          "the same with another place at stock or not read: the ordinary text")
     none = SimpleNamespace(**dict(vars(cam), designs=lambda k: None))
     f = whole(cam=none)
     check(f["steps_held"] is None and closing(f, plan, none)[0] == "not known" and "unpack the kit again" in closing(f, plan, none)[1][0] and verdict(f, none) == "not known"
@@ -799,10 +836,10 @@ def selftest(cam, filler):
     return done
 
 
-def read_out(steps, cam, places, change=None, system="ntsc", words=None):
+def read_out(steps, cam, places, change=None, system="ntsc", words=None, again=()):
     """The part of a dump about the places, in the helper's own form, of a camera that holds these steps; made from the design files. places: what a
     check looks at on the camera core, [{"name", "address", "length"}]; change: {the name of a place: the state that it is to read instead};
-    words: {address: bytes} that something else has written since."""
+    words: {address: bytes} that something else has written since; again: the modes whose stored records the camera has worked out again since."""
     change, out = change or {}, ["== coprocessor sites"]
     every = [k for k in cam.steps if k not in cam.elsewhere and not undoes(cam.steps[k][2])]
 
@@ -817,10 +854,13 @@ def read_out(steps, cam, places, change=None, system="ntsc", words=None):
     for x in places:
         name, at, n = x["name"], int(x["address"], 16), int(x["length"])
         if name.startswith("stored_record_"):
-            rec = lambda k, key: bytes.fromhex(cam.designs(k)["stored_records"][name[len("stored_record_"):]][system][key])
+            mode = name[len("stored_record_"):]
+            rec = lambda k, key: bytes.fromhex(cam.designs(k)["stored_records"][mode][system][key])
             holder, known = next((k for k in steps if k in cam.records), None), next(k for k in cam.records if k not in cam.others)
             old, new = rec(known, "stock"), rec(known, "design")
             now = rec(holder, "design") if holder else old
+            if mode in again and holder in cam.rebuilt:                                         # like the records of the step that leaves them so on purpose
+                now = rec(next(k for k, word in cam.records.items() if word == cam.rebuilt[holder]), "design")
             nominal = system == "ntsc"                                                       # the helper knows the records of the NTSC system
         else:
             old, new, now = first(every, "old", at, n) or bytes(n), first([k for k in every if k not in cam.others], "new", at, n), first(steps, "new", at, n)
@@ -870,6 +910,20 @@ def body_selftest(cam, places, read):
     for state, answer in (("STOCK", "partly"), ("OTHER", "partly"), ("NOT READ", "not known")):
         wrong = [x for x in names if closing(look(whole, change={x: state}), whole, cam)[0] != answer]
         check(not wrong, "this body's places: any one of the %d on the camera core (or of the encoder side) at %s makes it \"%s\"%s" % (len(names) - 2, state, answer, " %s" % wrong if wrong else ""))
+    modes = [x["name"][len("stored_record_"):] for x in places if x["name"].startswith("stored_record_")]
+    for k in cam.rebuilt:
+        run = [k if x in cam.rebuilt else x for x in whole]
+        saved = {"steps": run, "what": "apply", "started_utc": None}
+        for system in ("ntsc", "pal"):
+            f = look(run, system=system, again=modes)
+            (state, said), block_, alone = closing(f, run, cam), places_in_words(f, cam, saved, None), places_in_words(f, cam, None, None)
+            check(state == "worked out again" and said[1:] == tuple(cam.rebuilt_words) and all(x in block_ and x in alone for x in cam.rebuilt_words)
+                  and not any(DO_NOT_RECORD in x or any("Holding something else" in y for y in x) for x in (said, block_, alone)),
+                  "this body's places (%s): %s after the camera has worked its %d stored records out again: said so, with what to do" % (system, k, len(modes)))
+        other = next(x for x in names if not x.startswith("stored_record_"))
+        rest = [closing(look(run, again=modes[:-1]), run, cam), closing(look(run, again=modes, change={other: "STOCK"}), run, cam), closing(look(run, again=modes, change={"stored_record_" + modes[0]: "OTHER"}), run, cam)]
+        check([x[0] for x in rest] == ["partly"] * 3 and all(DO_NOT_RECORD in x[1] for x in rest),
+              "this body's places: %s with only some of them worked out again, or with something else wrong as well: the ordinary text" % k)
     text = read_out(whole, cam, places).split("\n")
     cut = [closing(read("\n".join(text[:n] + [ln for ln in text if not ln.startswith(("site ", "other "))])), whole, cam)[0] for n in range(1, 1 + len(places), 4)]
     check(set(cut) == {"not known"}, "this body's places: a list that breaks off (a page that could not be read) is never called in place")

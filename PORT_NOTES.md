@@ -1,11 +1,12 @@
 # A1 4.00 open gate: port notes
 
-Status 2026-12-28, kit 0.14: **the open gate records the whole 3:2 picture on an A1.** With kit 0.13 an A1 made a clean 3840 x 2560 clip in full frame on
+Status 2026-12-31, kit 0.14: **the open gate records the whole 3:2 picture on an A1.** With kit 0.13 an A1 made a clean 3840 x 2560 clip in full frame on
 28 December 2026, without a restart (rrm30008, issue 2; [below](#the-first-clip-of-the-whole-picture-on-an-a1-2026-12-28)). Kit 0.14 has the same open gate, byte for byte
 (the designs and libraries of kit 0.12), and beside it the encoder side for more frame rates: [29.97p](#2997p-kit-014-2026-12-28) (M19 and J19, a second form of the two encoder steps) and
-[59.94p and 50p](#5994p-and-50p-kit-014-2026-12-28) (H19, one more step on top of those). These have **not run on a camera**. L5, L16, L19, S16 and C19 work on an A1. I19 (XAVC S-I) was written, but nobody has recorded with it on an A1; on an A1 II it records. P16, R5 and T5 have not run on an A1. An
+[59.94p and 50p](#5994p-and-50p-kit-014-2026-12-28) (H19, one more step on top of those). Two A1s record with them at 29.97p and one at 59.94p ([what ran](#kit-014-on-two-a1s-2026-12-28-to-30)); nobody has reported 50p.
+L5, L16, L19, M19, J19, H19, R5, S16 and C19 work on an A1. I19 (XAVC S-I at 23.98p) was written, but nobody has recorded with it on an A1; on an A1 II it records. P16 and T5 have not run on an A1. An
 A1 II, whose sensor tables are the same, ran these values on 26 and 28 December 2026 (its own kits 5.4 and 5.5): six clean 3840 x 2560 clips, one of them 3:02 minutes long, without a
-restart (jacky5ting-ops, issue 4 of the A1 II kit). The versions before did not get that far on it: the values of kit 0.8 recorded with a blue cast and fine
+restart (jacky5ting-ops, issue 4 of the A1 II kit, which GitHub no longer shows). The versions before did not get that far on it: the values of kit 0.8 recorded with a blue cast and fine
 bands, those of kit 0.11 restarted the camera, twice. The design files keep the status line of the day they were built, "never run on a camera".
 
 ## The camera's software, in one paragraph
@@ -162,11 +163,12 @@ does not, but only RAW output over HDMI needs that). No resize-override step: th
    squeezed form). The closing dump's view: 4320x2430 -> 3840x2560.
 3. *Answered on 27 December:* appFw.so's first mapping covers the cave. C19 ran, and C3 cycled the preview. The three dumps in Movie hold the 3:2 state in all 21 screen words.
 4. *Answered with it:* C3 sends 0x2150006 and system mode 3 is movie on an A1 too.
-5. Autofocus at full height (its layouts stay stock, as on the bodies whose open gate works); SteadyShot and long takes. On an A1 II a clip with SteadyShot on and a take of 3:02 minutes came out clean (its kit 5.5).
+5. Autofocus at full height (its layouts stay stock, as on the bodies whose open gate works); SteadyShot and long takes. On an A1 II a clip with SteadyShot on and a take of 3:02 minutes came out clean (its kit 5.5),
+   on A1s one of 4:32 minutes and one of two minutes with AF-C ([what ran](#kit-014-on-two-a1s-2026-12-28-to-30)). Whether the focus stays on the subject has not been reported.
 6. *Answered on 27 December:* a sleep or the power switch undoes only a part of it, as on an A1 II. After one, a second apply found the sensor side, the output size
    and the screen at stock (L5, L16, S16: DONE) and the rest in place (L19, I19, C19: NOTHING TO DO).
-7. In-camera playback of 3840x2560 clips; XAVC S 4K, XAVC S-I 4K (works on an A1 II), 25p; [29.97p](#2997p-kit-014-2026-12-28), and [59.94p and 50p](#5994p-and-50p-kit-014-2026-12-28) (built, not run).
-8. The [coloured dot](#the-first-clip-of-the-whole-picture-on-an-a1-2026-12-28) in the first clip: whether other A1s show such dots. The A1 II of its issue 4 shows none on a wall.
+7. In-camera playback of 3840x2560 clips; XAVC S-I 4K at 23.98p and 59.94p (works on an A1 II); 25p and 50p. *Answered on 28 and 29 December:* [29.97p](#2997p-kit-014-2026-12-28) and [59.94p](#5994p-and-50p-kit-014-2026-12-28) record.
+8. *Answered on 28 December:* the [coloured dot](#the-first-clip-of-the-whole-picture-on-an-a1-2026-12-28) in the first clip is one of many. Another A1 shows hundreds of [bright dots](#kit-014-on-two-a1s-2026-12-28-to-30) in dark pictures.
 
 Pinned library hashes are in `windows/tools/camera_tests/CT6_memory_read_check/a1_run.py`.
 
@@ -187,10 +189,22 @@ view 4320x2430 -> 3840x2560.
   this sensor. The camera corrects those from lists that are laid out for its 16:9 picture. Nothing in this kit touches them.
 - **Not shown by these clips:** sound, autofocus, longer takes, other frame rates, XAVC S 4K and XAVC S-I 4K.
 
+## Kit 0.14 on two A1s (2026-12-28 to 30)
+
+- **23.98p and 29.97p** (hehemetaball-stack, issue 3): XAVC HS 4K at 23.98p, XAVC S 4K and XAVC S-I 4K at 29.97p. Clean by their own check, no restart. The longest take is 4:32 minutes, in XAVC S-I 4K.
+- **23.98p, 29.97p and 59.94p** (rrm30008, issue 2): two minutes at 23.98p with AF-C. Two clips measured here on every picture: 29.97p in XAVC S 4K (4:2:2 10-bit, 140 Mbit/s, 630 pictures) and
+  59.94p in XAVC HS 4K (4:2:0 10-bit, 150 Mbit/s, 1,290 pictures). Every time step is right and no picture is repeated. No restart.
+- **The format that the kit leaves out freezes the camera** (rrm30008): XAVC HS 4K at 59.94p with 4:2:2 10-bit. The recording stayed at 0:00. After Stop the card light kept blinking, and the menu and USB did not
+  answer until the battery was out for 10 seconds. The camera did not restart.
+- **Real rows, R5** (hehemetaball-stack, issue 5): XAVC S 4K at 23.98p, 144 pictures. No restart, all 22 places still in place; resize view 4320x2880 -> 3840x2560, drive mode 0x8c0.
+- **Bright dots** (hehemetaball-stack, issue 4): lens cap on, S-Log3, ISO 4000, 29.97p. In the mean of 31 pictures 1,857 pixels are more than 20 of 1023 above black, in a stock clip 2. They lie all over the picture, not only in
+  the added rows. The cause, from the A1's own code in emulation: the open gate still takes the list of faulty pixels that is made for the 16:9 picture. In the left half its corrections land 222 rows too high, and in the right
+  half they are wrong too. No step of this kit touches that.
+
 ## 29.97p (kit 0.14, 2026-12-28)
 
 hehemetaball-stack asked for it (issue 3) and named what was missing: the encoder steps covered 23.98p and 25p only. `apply --rate30`, or `open_gate_apply_rate30`, runs M19
-in L19's place and J19 in I19's. **Neither has run on a camera.**
+in L19's place and J19 in I19's. **Both record on A1s** ([what ran](#kit-014-on-two-a1s-2026-12-28-to-30)).
 
 - **Sensor side: nothing to add.** Drive modes 0x820 and 0x2820 (29.97p) are two of the four that L5 changes, with the same values as 0x8c0 and 0x28c0. The sensor itself runs
   at twice the file's rate there, 59.94 pictures a second ([why](#5994p-and-50p-kit-014-2026-12-28)). One picture has 5,056 line periods (6,320 at 23.98p, 5,888 on a PAL camera), and the taller one sends 3,189 rows. The data in an A1 II's clip put the
@@ -204,11 +218,11 @@ in L19's place and J19 in I19's. **Neither has run on a camera.**
   back runs J20 and M20, whatever was applied. L20 and I20 are kept as the plain steps' own put backs; after M19 or J19 they would leave the further places.
 - **Checked** on the A1's own code: 23 emulation checks (every changed descriptor is found at 3840x2560 and at no other size; other rates, formats and 8K answer as before; the memory of every row fits the 4K class's
   blocks; the start blocks; the MP4 headers), and 34 more emulated write cases.
-- **Not known:** whether a camera of this pair records 3840x2560 at 29.97p. An FX2 (pull request 36 of its kit) and an FX30 (issue 44 of the Patch Kit) do, with the same kind of encoder step.
+- **On a camera:** two A1s record 3840x2560 at 29.97p, in XAVC S 4K and XAVC S-I 4K. An FX2 (pull request 36 of its kit) and an FX30 (issue 44 of the Patch Kit) had done so before, with the same kind of encoder step.
 
 ## 59.94p and 50p (kit 0.14, 2026-12-28)
 
-jacky5ting-ops asked for it (issue 4 of the A1 II kit). `apply --rate60`, or `open_gate_apply_rate60`, runs the steps of `--rate30` and then one more, H19 (`ogfile2560r60_a1_v1`). **It has not run on a camera.**
+jacky5ting-ops asked for it (issue 4 of the A1 II kit). `apply --rate60`, or `open_gate_apply_rate60`, runs the steps of `--rate30` and then one more, H19 (`ogfile2560r60_a1_v1`). **It records on an A1** ([what ran](#kit-014-on-two-a1s-2026-12-28-to-30)) **and on an A1 II.**
 
 - **Sensor side: nothing to add here either.** For full-frame 4K at 59.94p and 50p the camera's mode chooser takes drive mode 0x820, or 0x2820 with RAW output, as it does for 29.97p. L5 changes both. By the timing
   tables the sensor runs at 59.94 pictures a second in these modes, also when the file has 29.97. One picture has 5,056 line periods (5,888 at 50p), and the taller one sends 3,189 rows.
@@ -216,13 +230,14 @@ jacky5ting-ops asked for it (issue 4 of the A1 II kit). `apply --rate60`, or `op
   one picture, 1,280 rows each, as Sony's own 3840x2160 entries at 119.88p and 100p do it. XAVC S and XAVC HS get Level 6,
   the lowest whose picture size holds 3840x2560; XAVC S-I keeps its level, as at 24p. The bit rates stay the menu's.
 - **Left out:** XAVC HS 4K at 4:2:2 10-bit (#404, 405, 443, 444, 554 and 555). At these rates its encoder keeps one reference picture more and needs a block of 59.0 MB for 2,560 rows; the 4K class has 50.8. The camera finds no entry
-  for 3840x2560 there.
+  for 3840x2560 there, and an A1 that tried to record in it [froze](#kit-014-on-two-a1s-2026-12-28-to-30).
 - **Order:** H19 goes on after M19 and J19 and comes off before them (H20, J20, M20). The put back always runs H20. `--rate60` is refused together with `--no-si` and `--no-meta`.
 - **Checked** on the A1's own code: 14 emulation checks (every changed descriptor is found at 3840x2560, the ones left out are not, 742 other requests answer as before; the memory of every row; the start
   blocks with 1,280 rows for the first core; the MP4 headers), and 19 more emulated write cases.
 - **The load,** for the record: each core gets 295 million pixels a second, against 498 in Sony's own entries for XAVC S and XAVC HS. In XAVC S-I it is 1.11 times Sony's largest S-I entry (4096 x 2160). The sensor side delivers
   746 million a second, against 1,258 for 8K at 29.97p and 994 for 4K at 119.88p.
-- **Not known:** whether the stages between the sensor and the encoder keep up with the taller picture at this rate, and whether the encoder does in XAVC S-I.
+- **On a camera:** the stages between the sensor and the encoder keep up. No picture is repeated in an A1's clip in XAVC HS 4K (1,290 pictures) and in an A1 II's three clips in XAVC S 4K and XAVC S-I 4K (3,300).
+  Not known: longer takes, and 50p.
 - **Corrected: the frame rates of the drive modes.** Until now these notes took the clock of the timing tables for 36 MHz, and so gave the drive modes half their real frame rate. It is 72 MHz. A row of the full-frame 4K
   read-out takes 237.5 of its ticks, which is 3.30 µs. That is what an A1 II's clips say themselves: 8,020 µs for the 2,430 rows of stock, 9,504 µs for the 2,880 of the open gate. Read-out times measured in a
   [lab](https://www.cined.com/sony-a1-lab-test-rolling-shutter-dynamic-range-and-latitude/) fit it as well. So mode 0x820 runs at 59.94 pictures a second and 0x8c0 at 47.95. Mode 0x7e0, a 1.125x crop, runs at 119.88: it belongs to 4K at 120p, not to 60p and 30p.

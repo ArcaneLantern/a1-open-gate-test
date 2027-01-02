@@ -92,6 +92,16 @@ At a high ISO the open gate shows small bright dots that never move. Every senso
 In open gate it still takes the list for its 16:9 picture, so the corrections land in the wrong places. With the lens cap on and at ISO 4000, hehemetaball-stack counted 453 dots, against 1 in
 a stock clip ([issue 4](https://github.com/ArcaneLantern/a1-open-gate-test/issues/4)). In daylight you hardly see them, and a lower ISO hides most of them. This kit has no step against them.
 
+**Optional standalone RAM-only hot/dead-pixel fix (`ddxbase_a1_v1`, `OFFLINE-EMULATED ONLY — not yet tested on physical hardware`).** This branch adds an optional
+memory-only fix (`hotpixel_apply` / `hotpixel_putback`, or `--hotpixel` with `a1_apply.py apply` / `putback`) that pairs Maximapple's `ddxbase` redirect
+(`NORMAL_ROWS=2460`, modes `0x820`/`0x2820`/`0x8c0`/`0x28c0`, 156 B at `0xb11f4c`, hook `0x7d6ca0`) with a compact Thumb-2 `BIN2` `ddxcopy` routine
+(412 B at `0xb11d90`, hook `0x7d63f0`) inside the sole 641-byte zero code cave `0xb11d7f..0xb12000`. It writes caves before hooks on apply
+(`D16 -> E16 -> F16 -> G16`) and undoes hooks before zeroing caves on putback (`G17 -> F17 -> E17 -> D17`). Zero flash writes; removing the battery for 10 seconds
+returns the camera to stock. Run `hotpixel_apply` from a cold boot before `open_gate_apply` (or pass `--hotpixel` to `a1_apply.py apply`).
+Rebuild/verify offline with `windows/tools/modding/a1/build_ddxbase_a1.py --firmware DIR`,
+`windows/tools/camera_tests/CT6_memory_read_check/helper_a1/build_ddxbase_a1.sh DIR`, and
+`windows/tools/modding/a1/test_ddxbase_a1.py --firmware DIR`.
+
 ## Keep the APS-C crop off
 
 **The open gate is for the full frame only.** Set **MENU → Shooting → Image Quality → APS-C S35 Shooting: Off**. On *Auto*, the camera switches to the crop by

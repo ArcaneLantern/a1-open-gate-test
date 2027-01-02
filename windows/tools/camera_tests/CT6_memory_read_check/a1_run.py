@@ -180,6 +180,17 @@ WRITE_STEPS = {
     "W17": ("libJit_a1_W17.so", "fbfddabaf63d6cb1003e543a5981407d41aec95df07b229dcb81c21e7ab60be6", "put back the screen words lcdfill_a1_v1"),
     "C19": ("libJit_a1_C19.so", "0a2f5ca6eb6f8c121bceef33b0572ab8409caf861b67b41785d00942a3df1d95", "apply the C3 preview routine lcdcycle_a1_v1 (3:2, 2:1, 2.25:1, 2.4:1; code in appFw.so: the routine, then one branch to it)"),
     "C20": ("libJit_a1_C20.so", "b4e84002cbb78ce8401a97e45afd203051ef2e194f15da371b0aedd2e49b6199", "put back the C3 preview routine lcdcycle_a1_v1"),
+    # D/E/F/G (optional, RAM-only, OFFLINE-EMULATED ONLY — not yet tested on physical hardware): hot/dead-pixel fix ddxbase_a1_v1.
+    # Order on apply: D16 (ddxcopy cave) -> E16 (ddxcopy commit) -> F16 (ddxbase cave) -> G16 (ddxbase commit).
+    # Order on putback: G17 (ddxbase commit) -> F17 (ddxbase cave) -> E17 (ddxcopy commit) -> D17 (ddxcopy cave).
+    "D16": ("libJit_a1_D16.so", "9d7a8c2bd8d8ffa00a206a47216fe9fcc8e71b36a05aadf40b322fe1772528f7", "apply ddxcopy_a1_cave_v1 (compact BIN2+STUB routine, 412 B at 0xb11d90; OFFLINE-EMULATED ONLY)"),
+    "D17": ("libJit_a1_D17.so", "e7c30fa954a254b603481e49366762acb9b3d09f0d6a34c769ef48b191d78a45", "put back ddxcopy_a1_cave_v1 (zero 412 B at 0xb11d90; run AFTER E17)"),
+    "E16": ("libJit_a1_E16.so", "a555205b6e10f5a25937153573f034e0b6db38f4732ca4fb24d6c9b66d5476b7", "apply ddxcopy_a1_commit_v1 (branch at 0x7d63f0 -> 0xb11d90; run AFTER D16; OFFLINE-EMULATED ONLY)"),
+    "E17": ("libJit_a1_E17.so", "73fe4a28d19402976bb9f2f6366295ba6b866d55a8a1236ad9d315109b6d1f6c", "put back ddxcopy_a1_commit_v1 (restore 0x7d63f0; run BEFORE D17)"),
+    "F16": ("libJit_a1_F16.so", "5c7099fbc7941e9b256a3d55552d8a0288fb255f7e3d89fcd508f8c249c13457", "apply ddxbase_a1_cave_v1 (redirect routine, NORMAL_ROWS=2460, 156 B at 0xb11f4c; OFFLINE-EMULATED ONLY)"),
+    "F17": ("libJit_a1_F17.so", "23d104f8dffa2813bc0aaaa2fc9e8e778fbbc9c52f0741255a547498daa0e67c", "put back ddxbase_a1_cave_v1 (zero 156 B at 0xb11f4c; run AFTER G17)"),
+    "G16": ("libJit_a1_G16.so", "4b63d8d797db408dc7e273b1c8f79e3ab2c13b03f809e85dc261253cf8e99992", "apply ddxbase_a1_commit_v1 (branch at 0x7d6ca0 -> 0xb11f4c; run AFTER F16; OFFLINE-EMULATED ONLY)"),
+    "G17": ("libJit_a1_G17.so", "dca161557d720d5abb5b4b6a888f42f79045cfeb4bbaeb0920d9460128cfc6c1", "put back ddxbase_a1_commit_v1 (restore 0x7d6ca0; run BEFORE F17)"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
 # This body's facts for WHAT THIS SAYS, the last lines of a check and a dump (what_it_says.py). The camera's own stop ("FW: S-Ele Refresh ng force
@@ -201,11 +212,11 @@ WORKED_OUT_AGAIN = (
     "  USB when you see the picture, apply again, and leave the mode dial there until you have your clips.")
 SAYS = what_it_says.camera(
     WRITE_STEPS, designs=lambda step: kit_design(DESIGNS[step]), names=STEP_NAMES, parts=OPEN_GATE_PARTS, records=STEP_RECORDS,
-    elsewhere=("I19", "I20", "J19", "J20", "H19", "H20", "C19", "C20"), elsewhere_words="XAVC S-I, 60p / 50p and the C3 preview", others=("R5", "T5", "P16"),
+    elsewhere=("I19", "I20", "J19", "J20", "H19", "H20", "C19", "C20", "D16", "D17", "E16", "E17", "F16", "F17", "G16", "G17"), elsewhere_words="XAVC S-I, 60p / 50p, the C3 preview and the hot-pixel fix", others=("R5", "T5", "P16"),
     switch_clears_log=True, own_stop=(0x42b1ba, 0x42b1ad), own_stop_from=0x42b39f, frames="r10", stamp=4,
     preview=lambda: preview_words(), preview_steps=("S16", "W16"), wider={"M19": "L19"}, wider_words="29.97p",
     rebuilt={"L5": STEP_RECORDS["T5"], "R5": STEP_RECORDS["T5"]}, rebuilt_words=WORKED_OUT_AGAIN)
-LEVELS.update({k: {"L": 200, "S": 300, "C": 400, "N": 500, "I": 700, "R": 800, "W": 900, "T": 1100, "P": 1200, "M": 1300, "J": 1400, "H": 1500}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "C": 400, "N": 500, "I": 700, "R": 800, "W": 900, "T": 1100, "P": 1200, "M": 1300, "J": 1400, "H": 1500, "D": 1600, "E": 1700, "F": 1800, "G": 1900}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 # The libraries of the sensor steps, of the 29.97p steps and of the 59.94p one print the build id of their design; a step whose library prints another one
 # does not count as done.
 STEP_BUILD = {"L5": "6c2685449da33981b50a127941d4cd51", "R5": "db05182560cce22905d0e68d598ea7e4", "T5": "64fdbee5d668891f2df8e3148889b708",

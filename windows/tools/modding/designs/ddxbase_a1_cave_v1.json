@@ -1,0 +1,229 @@
+{
+ "design": "ddxbase_a1_cave_v1",
+ "build": "a1_400",
+ "camera": "ILCE-1 (A1), firmware 4.00",
+ "title": "Maximapple's ddxbase redirect routine (NORMAL_ROWS=2460, modes 0x820/0x2820/0x8c0/0x28c0) in the 0xb11d7f..0xb12000 code cave (156 B at 0xb11f4c).",
+ "kind": "ram_words",
+ "artifact": "cpapp-b.bin 4.00 (ILCE-1), RAM only: no flash write",
+ "artifact_sha256": "5c8528f46f5a8aa49179089c82b5944ef6b260a859e30a93f53a9b46c4208b12",
+ "generated_by": "windows/tools/modding/a1/build_ddxbase_a1.py",
+ "status": "OFFLINE-EMULATED ONLY \u2014 not yet tested on physical hardware",
+ "summary": {
+  "sites": 39,
+  "bytes": 156,
+  "guards": 3,
+  "note": "Apply AFTER ddxcopy_a1_commit_v1 and BEFORE ddxbase_a1_commit_v1; put back AFTER ddxbase_a1_commit_v1."
+ },
+ "sites": [
+  {
+   "ram_address": "0xb11f4c",
+   "old": "00000000",
+   "new": "2b46d6f8"
+  },
+  {
+   "ram_address": "0xb11f50",
+   "old": "00000000",
+   "new": "00c02cf4"
+  },
+  {
+   "ram_address": "0xb11f54",
+   "old": "00000000",
+   "new": "005cbcf5"
+  },
+  {
+   "ram_address": "0xb11f58",
+   "old": "00000000",
+   "new": "026f02d0"
+  },
+  {
+   "ram_address": "0xb11f5c",
+   "old": "00000000",
+   "new": "bcf50c6f"
+  },
+  {
+   "ram_address": "0xb11f60",
+   "old": "00000000",
+   "new": "3ed1d2f8"
+  },
+  {
+   "ram_address": "0xb11f64",
+   "old": "00000000",
+   "new": "00c04ff6"
+  },
+  {
+   "ram_address": "0xb11f68",
+   "old": "00000000",
+   "new": "ff7ef445"
+  },
+  {
+   "ram_address": "0xb11f6c",
+   "old": "00000000",
+   "new": "38d092f8"
+  },
+  {
+   "ram_address": "0xb11f70",
+   "old": "00000000",
+   "new": "14c01cf0"
+  },
+  {
+   "ram_address": "0xb11f74",
+   "old": "00000000",
+   "new": "020f33d1"
+  },
+  {
+   "ram_address": "0xb11f78",
+   "old": "00000000",
+   "new": "b3f800c0"
+  },
+  {
+   "ram_address": "0xb11f7c",
+   "old": "00000000",
+   "new": "40f69c1e"
+  },
+  {
+   "ram_address": "0xb11f80",
+   "old": "00000000",
+   "new": "f4452dd9"
+  },
+  {
+   "ram_address": "0xb11f84",
+   "old": "00000000",
+   "new": "b2f81ce0"
+  },
+  {
+   "ram_address": "0xb11f88",
+   "old": "00000000",
+   "new": "f44529d0"
+  },
+  {
+   "ram_address": "0xb11f8c",
+   "old": "00000000",
+   "new": "0fb48ab0"
+  },
+  {
+   "ram_address": "0xb11f90",
+   "old": "00000000",
+   "new": "00200021"
+  },
+  {
+   "ram_address": "0xb11f94",
+   "old": "00000000",
+   "new": "cde90001"
+  },
+  {
+   "ram_address": "0xb11f98",
+   "old": "00000000",
+   "new": "cde90201"
+  },
+  {
+   "ram_address": "0xb11f9c",
+   "old": "00000000",
+   "new": "cde90401"
+  },
+  {
+   "ram_address": "0xb11fa0",
+   "old": "00000000",
+   "new": "cde90601"
+  },
+  {
+   "ram_address": "0xb11fa4",
+   "old": "00000000",
+   "new": "4ff40040"
+  },
+  {
+   "ram_address": "0xb11fa8",
+   "old": "00000000",
+   "new": "08903079"
+  },
+  {
+   "ram_address": "0xb11fac",
+   "old": "00000000",
+   "new": "00f06000"
+  },
+  {
+   "ram_address": "0xb11fb0",
+   "old": "00000000",
+   "new": "40f01000"
+  },
+  {
+   "ram_address": "0xb11fb4",
+   "old": "00000000",
+   "new": "8df82400"
+  },
+  {
+   "ram_address": "0xb11fb8",
+   "old": "00000000",
+   "new": "684608a9"
+  },
+  {
+   "ram_address": "0xb11fbc",
+   "old": "00000000",
+   "new": "4a46c4f4"
+  },
+  {
+   "ram_address": "0xb11fc0",
+   "old": "00000000",
+   "new": "0aff9df8"
+  },
+  {
+   "ram_address": "0xb11fc4",
+   "old": "00000000",
+   "new": "14c00df1"
+  },
+  {
+   "ram_address": "0xb11fc8",
+   "old": "00000000",
+   "new": "280e9ee8"
+  },
+  {
+   "ram_address": "0xb11fcc",
+   "old": "00000000",
+   "new": "0f001cf0"
+  },
+  {
+   "ram_address": "0xb11fd0",
+   "old": "00000000",
+   "new": "020f18bf"
+  },
+  {
+   "ram_address": "0xb11fd4",
+   "old": "00000000",
+   "new": "6a46c4f4"
+  },
+  {
+   "ram_address": "0xb11fd8",
+   "old": "00000000",
+   "new": "4af90eb0"
+  },
+  {
+   "ram_address": "0xb11fdc",
+   "old": "00000000",
+   "new": "c4f463be"
+  },
+  {
+   "ram_address": "0xb11fe0",
+   "old": "00000000",
+   "new": "c4f445f9"
+  },
+  {
+   "ram_address": "0xb11fe4",
+   "old": "00000000",
+   "new": "c4f45fbe"
+  }
+ ],
+ "guards": [
+  {
+   "ram_address": "0xb11f3c",
+   "bytes": "00000000000000000000000000000000"
+  },
+  {
+   "ram_address": "0xb11fe8",
+   "bytes": "00000000000000000000000000000000"
+  },
+  {
+   "ram_address": "0x7d6c90",
+   "bytes": "0ef840460df7fcfefff775f941465a46"
+  }
+ ],
+ "restore": "put back commit before cave (G17 -> F17 -> E17 -> D17), or cold boot (battery out for 10 seconds)"
+}

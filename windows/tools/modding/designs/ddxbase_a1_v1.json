@@ -1,0 +1,76 @@
+{
+ "design": "ddxbase_a1_v1",
+ "build": "a1_400",
+ "camera": "ILCE-1 (A1), firmware 4.00",
+ "title": "Optional RAM-only hot/dead-pixel fix for A1 4K 3:2 Open Gate (ddxbase + compact BIN2 ddxcopy)",
+ "kind": "ordered_ram_words_bundle",
+ "artifact": "cpapp-b.bin 4.00 (ILCE-1), RAM only: no flash write",
+ "artifact_sha256": "5c8528f46f5a8aa49179089c82b5944ef6b260a859e30a93f53a9b46c4208b12",
+ "generated_by": "windows/tools/modding/a1/build_ddxbase_a1.py",
+ "status": "OFFLINE-EMULATED ONLY \u2014 not yet tested on physical hardware",
+ "cave_range": [
+  "0xb11d7f",
+  "0xb12000"
+ ],
+ "normal_rows_threshold": 2460,
+ "modes": [
+  "0x820",
+  "0x2820",
+  "0x8c0",
+  "0x28c0"
+ ],
+ "apply_order": [
+  {
+   "step": "D16",
+   "design": "ddxcopy_a1_cave_v1"
+  },
+  {
+   "step": "E16",
+   "design": "ddxcopy_a1_commit_v1"
+  },
+  {
+   "step": "F16",
+   "design": "ddxbase_a1_cave_v1"
+  },
+  {
+   "step": "G16",
+   "design": "ddxbase_a1_commit_v1"
+  }
+ ],
+ "putback_order": [
+  {
+   "step": "G17",
+   "design": "ddxbase_a1_commit_v1"
+  },
+  {
+   "step": "F17",
+   "design": "ddxbase_a1_cave_v1"
+  },
+  {
+   "step": "E17",
+   "design": "ddxcopy_a1_commit_v1"
+  },
+  {
+   "step": "D17",
+   "design": "ddxcopy_a1_cave_v1"
+  }
+ ],
+ "hooks": [
+  [
+   "ddxcopy_a1_cave_v1",
+   "ddxcopy_a1_commit_v1"
+  ],
+  [
+   "ddxbase_a1_cave_v1",
+   "ddxbase_a1_commit_v1"
+  ]
+ ],
+ "recovery": "Run hotpixel_putback (G17 -> F17 -> E17 -> D17), or cold boot (battery out for 10 seconds) to return the camera to stock.",
+ "notes": [
+  "Stock 4K heights 2430, 2446, and 2460 are left untouched; open gate heights 2880, 2892, and 2906 are redirected to the full-sensor 0x8000 list.",
+  "8K modes 0x280 and 0x2c0 are excluded by the mode filter even at height 4860.",
+  "ogsq_a1_v5 reads mode 0x14 (2x2 binning, code=4), so ddxcopy_a1 (BIN2) is required alongside ddxbase_a1.",
+  "Both routines share the sole 641-byte zero code cave 0xb11d7f..0xb12000 with 16-byte zero guards on every boundary (32 zero bytes between the two caves).",
+  "Stores in hotpixel_a1.S: r0, [sp, #0x20]; r1, [r8], #4; r1, [sp, #0x18]; r2, [sp, r1, lsl #2]; r2, [sp]; r3, [sp, #0x1c]; r8, [sp, #0x14]; sl, [r1]; sl, [r8], #4; sp, {r5, r8, sb, fp}"
+ ]
+}

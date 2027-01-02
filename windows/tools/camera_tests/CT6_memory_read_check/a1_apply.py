@@ -186,6 +186,9 @@ import what_it_says  # noqa: E402
 
 FIRMWARE = a1_run.FIRMWARE
 STEPS = {"apply": ("L5", "L16", "L19", "I19"), "putback": ("H20", "J20", "M20", "L17", "L6"), "screen": ("S16", "C19"), "screen-putback": ("C20", "S17"),
+         # optional RAM-only hot/dead-pixel fix (ddxbase_a1_v1; OFFLINE-EMULATED ONLY — not yet tested on physical hardware):
+         # apply writes cave before commit; putback undoes commit before zeroing cave.
+         "hotpixel": ("D16", "E16", "F16", "G16"), "hotpixel-putback": ("G17", "F17", "E17", "D17"),
          # the tests (README.md): the picture window with as many rows as stock (if the picture has bands), the bottom of the full-height frame (if the apply restarts)
          "test7": ("P16",), "putback-test7": ("P17",), "test5": ("T5",), "putback-test5": ("T6",)}
 TESTS = ("test7", "test5")
@@ -617,6 +620,10 @@ def plan(a):
         return scr
     if a.what == "screen-putback":
         return scr_back
+    if a.what in ("hotpixel", "hotpixel-putback"):
+        return steps
+    if a.hotpixel:
+        steps = (steps + STEPS["hotpixel"]) if a.what == "apply" else (STEPS["hotpixel-putback"] + steps)
     if a.what in WHOLE and not a.no_screen:
         steps = steps + scr if a.what == "apply" else scr_back + steps
     return steps
@@ -747,14 +754,15 @@ def main():
     ap.add_argument("--rate30", action="store_true", help="with apply: the encoder steps with 29.97p (30p) as well (M19 for L19, J19 for I19); the put back is the same either way")
     ap.add_argument("--rate60", action="store_true", help="with apply: --rate30, and one more encoder step for 59.94p and 50p (H19); the put back is the same either way")
     ap.add_argument("--panel-3x2", action="store_true", help="with apply, putback, screen or screen-putback: also the 3:2-panel screen words (W16 / W17); only if a dump read rear panel type 3")
+    ap.add_argument("--hotpixel", action="store_true", help="with apply or putback: also apply/put back the optional RAM-only hot/dead-pixel fix ddxbase_a1_v1 (D16-G16 / G17-D17; OFFLINE-EMULATED ONLY)")
     a = ap.parse_args()
     if a.movie_check and a.no_movie_session:
         raise SystemExit("--movie-check and --no-movie-session say opposite things. Nothing was sent.")
     whole = a.what in WHOLE
     if a.panel_3x2 and a.what not in ("apply", "putback", "screen", "screen-putback"):
         raise SystemExit("--panel-3x2 goes with apply, putback, screen or screen-putback. Nothing was sent.")
-    if (a.no_screen or a.no_si) and not whole:
-        raise SystemExit("--no-screen and --no-si go with apply or putback. Nothing was sent.")
+    if (a.no_screen or a.no_si or a.hotpixel) and not whole:
+        raise SystemExit("--no-screen, --no-si and --hotpixel go with apply or putback. Nothing was sent.")
     if a.real_rows and not whole:
         raise SystemExit("--real-rows goes with apply or putback. Nothing was sent.")
     if a.no_meta and a.what != "apply":
@@ -768,13 +776,13 @@ def main():
     if a.no_si and a.rate60:
         raise SystemExit("--no-si and --rate60 do not go together (the 59.94p encoder step has XAVC S-I 4K entries too). Nothing was sent.")
     steps = plan(a)
-    applying = a.what in ("apply", "screen") + TESTS
+    applying = a.what in ("apply", "screen", "hotpixel") + TESTS
     for k in steps:                                  # every library must be the pinned one before anything starts
         name, sha, _ = a1_run.WRITE_STEPS[k]
         p = a1_run.S3 / name
         if not p.is_file() or c.sha256(p.read_bytes()) != sha:
             raise SystemExit("%s is missing or is not the pinned build. Nothing was sent." % name)
-    movie = applying and not a.no_movie_session and (a.what != "screen" or a.movie_check)
+    movie = applying and not a.no_movie_session and (a.what not in ("screen", "hotpixel") or a.movie_check)
     oplan = one_session_plan(steps, applying)          # (plan() is this script's step list)
     say("A1 4.00, %s: %s, %s" % (a.what, count(len(steps)), "one USB session per step, with a replug in between" if a.replug else
                                        "all in ONE USB session" + (", after the read-only check in the same session" if applying else "")))
@@ -812,10 +820,14 @@ def main():
     say()
     say("This WRITES into the running camera's memory (not its firmware, not its settings).")
     if applying:
+        if a.what == "hotpixel" or a.hotpixel:
+            say("HOT/DEAD-PIXEL FIX (ddxbase_a1_v1): OFFLINE-EMULATED ONLY — not yet tested on physical hardware.")
+            say("  Applies ddxcopy_a1 (412 B at 0xb11d90) then hook 0x7d63f0, then ddxbase_a1 (156 B at 0xb11f4c) then hook 0x7d6ca0 (RAM only, no flash writes).")
+            say("  Put back reverses the order (G17 -> F17 -> E17 -> D17). Battery out for 10 seconds returns the camera to stock.")
         if a.what == "test7":
             say("THIS SENSOR STEP HAS NOT RUN ON AN A1 YET. On an A1 II an earlier test 7 did: no blue cast, but bands of its own every 30 rows, because")
             say("  it moved the picture by 224 rows. This one moves it by 120. It was checked against the A1's own firmware in emulation only.")
-        elif a.what != "screen":
+        elif a.what not in ("screen", "hotpixel"):
             if a.what == "apply" and not a.real_rows:
                 say("THIS OPEN GATE HAS RECORDED: two A1s made clean 3:2 clips with it on 28 and 29 December 2026 (kits 0.13 and 0.14, XAVC HS 4K 23.98p), without a restart,")
                 say("  the longest two minutes, with AF-C. An A1 II has done more with the same values: a take of 3 minutes in XAVC S-I 4K, and a clip with SteadyShot on. Still open")

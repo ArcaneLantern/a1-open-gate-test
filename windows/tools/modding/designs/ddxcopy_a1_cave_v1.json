@@ -1,0 +1,557 @@
+{
+ "design": "ddxcopy_a1_cave_v1",
+ "build": "a1_400",
+ "camera": "ILCE-1 (A1), firmware 4.00",
+ "title": "Compact Thumb-2 BIN2+STUB defect-list copying routine in the 0xb11d7f..0xb12000 code cave (412 B at 0xb11d90).",
+ "kind": "ram_words",
+ "artifact": "cpapp-b.bin 4.00 (ILCE-1), RAM only: no flash write",
+ "artifact_sha256": "5c8528f46f5a8aa49179089c82b5944ef6b260a859e30a93f53a9b46c4208b12",
+ "generated_by": "windows/tools/modding/a1/build_ddxbase_a1.py",
+ "status": "OFFLINE-EMULATED ONLY \u2014 not yet tested on physical hardware",
+ "summary": {
+  "sites": 103,
+  "bytes": 412,
+  "guards": 5,
+  "note": "Apply BEFORE ddxbase_a1_commit_v1 / ddxcopy_a1_commit_v1; put back AFTER ddxcopy_a1_commit_v1."
+ },
+ "sites": [
+  {
+   "ram_address": "0xb11d90",
+   "old": "00000000",
+   "new": "4268c368"
+  },
+  {
+   "ram_address": "0xb11d94",
+   "old": "00000000",
+   "new": "50468de8"
+  },
+  {
+   "ram_address": "0xb11d98",
+   "old": "00000000",
+   "new": "200b00f0"
+  },
+  {
+   "ram_address": "0xb11d9c",
+   "old": "00000000",
+   "new": "02f8c4f4"
+  },
+  {
+   "ram_address": "0xb11da0",
+   "old": "00000000",
+   "new": "2ebbddf8"
+  },
+  {
+   "ram_address": "0xb11da4",
+   "old": "00000000",
+   "new": "1cc0acf1"
+  },
+  {
+   "ram_address": "0xb11da8",
+   "old": "00000000",
+   "new": "500ce545"
+  },
+  {
+   "ram_address": "0xb11dac",
+   "old": "00000000",
+   "new": "03d113b1"
+  },
+  {
+   "ram_address": "0xb11db0",
+   "old": "00000000",
+   "new": "6b4600f0"
+  },
+  {
+   "ram_address": "0xb11db4",
+   "old": "00000000",
+   "new": "02b8d2f7"
+  },
+  {
+   "ram_address": "0xb11db8",
+   "old": "00000000",
+   "new": "20b62de9"
+  },
+  {
+   "ram_address": "0xb11dbc",
+   "old": "00000000",
+   "new": "f04f89b0"
+  },
+  {
+   "ram_address": "0xb11dc0",
+   "old": "00000000",
+   "new": "d0f804c0"
+  },
+  {
+   "ram_address": "0xb11dc4",
+   "old": "00000000",
+   "new": "0020cff2"
+  },
+  {
+   "ram_address": "0xb11dc8",
+   "old": "00000000",
+   "new": "51304ff0"
+  },
+  {
+   "ram_address": "0xb11dcc",
+   "old": "00000000",
+   "new": "000e8445"
+  },
+  {
+   "ram_address": "0xb11dd0",
+   "old": "00000000",
+   "new": "08bf4ff0"
+  },
+  {
+   "ram_address": "0xb11dd4",
+   "old": "00000000",
+   "new": "0c0ecff2"
+  },
+  {
+   "ram_address": "0xb11dd8",
+   "old": "00000000",
+   "new": "c1308445"
+  },
+  {
+   "ram_address": "0xb11ddc",
+   "old": "00000000",
+   "new": "08bf4ff0"
+  },
+  {
+   "ram_address": "0xb11de0",
+   "old": "00000000",
+   "new": "180e4bf2"
+  },
+  {
+   "ram_address": "0xb11de4",
+   "old": "00000000",
+   "new": "f070c0f2"
+  },
+  {
+   "ram_address": "0xb11de8",
+   "old": "00000000",
+   "new": "bf007044"
+  },
+  {
+   "ram_address": "0xb11dec",
+   "old": "00000000",
+   "new": "90e80007"
+  },
+  {
+   "ram_address": "0xb11df0",
+   "old": "00000000",
+   "new": "d868c144"
+  },
+  {
+   "ram_address": "0xb11df4",
+   "old": "00000000",
+   "new": "80448244"
+  },
+  {
+   "ram_address": "0xb11df8",
+   "old": "00000000",
+   "new": "c1f800a0"
+  },
+  {
+   "ram_address": "0xb11dfc",
+   "old": "00000000",
+   "new": "cdf81480"
+  },
+  {
+   "ram_address": "0xb11e00",
+   "old": "00000000",
+   "new": "4ff0000a"
+  },
+  {
+   "ram_address": "0xb11e04",
+   "old": "00000000",
+   "new": "1c68250c"
+  },
+  {
+   "ram_address": "0xb11e08",
+   "old": "00000000",
+   "new": "a4b25e68"
+  },
+  {
+   "ram_address": "0xb11e0c",
+   "old": "00000000",
+   "new": "9f68d3f8"
+  },
+  {
+   "ram_address": "0xb11e10",
+   "old": "00000000",
+   "new": "18b0dbf8"
+  },
+  {
+   "ram_address": "0xb11e14",
+   "old": "00000000",
+   "new": "14b0cbf3"
+  },
+  {
+   "ram_address": "0xb11e18",
+   "old": "00000000",
+   "new": "400b1068"
+  },
+  {
+   "ram_address": "0xb11e1c",
+   "old": "00000000",
+   "new": "c0f38b43"
+  },
+  {
+   "ram_address": "0xb11e20",
+   "old": "00000000",
+   "new": "06eb0400"
+  },
+  {
+   "ram_address": "0xb11e24",
+   "old": "00000000",
+   "new": "b0eb430f"
+  },
+  {
+   "ram_address": "0xb11e28",
+   "old": "00000000",
+   "new": "67d90092"
+  },
+  {
+   "ram_address": "0xb11e2c",
+   "old": "00000000",
+   "new": "9b000121"
+  },
+  {
+   "ram_address": "0xb11e30",
+   "old": "00000000",
+   "new": "03eb010c"
+  },
+  {
+   "ram_address": "0xb11e34",
+   "old": "00000000",
+   "new": "1068c0f3"
+  },
+  {
+   "ram_address": "0xb11e38",
+   "old": "00000000",
+   "new": "0d406045"
+  },
+  {
+   "ram_address": "0xb11e3c",
+   "old": "00000000",
+   "new": "01d20432"
+  },
+  {
+   "ram_address": "0xb11e40",
+   "old": "00000000",
+   "new": "f8e74df8"
+  },
+  {
+   "ram_address": "0xb11e44",
+   "old": "00000000",
+   "new": "21200131"
+  },
+  {
+   "ram_address": "0xb11e48",
+   "old": "00000000",
+   "new": "0529f1d1"
+  },
+  {
+   "ram_address": "0xb11e4c",
+   "old": "00000000",
+   "new": "5b080793"
+  },
+  {
+   "ram_address": "0xb11e50",
+   "old": "00000000",
+   "new": "00210691"
+  },
+  {
+   "ram_address": "0xb11e54",
+   "old": "00000000",
+   "new": "079b03eb"
+  },
+  {
+   "ram_address": "0xb11e58",
+   "old": "00000000",
+   "new": "9100a0eb"
+  },
+  {
+   "ram_address": "0xb11e5c",
+   "old": "00000000",
+   "new": "0602a242"
+  },
+  {
+   "ram_address": "0xb11e60",
+   "old": "00000000",
+   "new": "45d20004"
+  },
+  {
+   "ram_address": "0xb11e64",
+   "old": "00000000",
+   "new": "08900deb"
+  },
+  {
+   "ram_address": "0xb11e68",
+   "old": "00000000",
+   "new": "01020fca"
+  },
+  {
+   "ram_address": "0xb11e6c",
+   "old": "00000000",
+   "new": "884204d3"
+  },
+  {
+   "ram_address": "0xb11e70",
+   "old": "00000000",
+   "new": "9a423cd2"
+  },
+  {
+   "ram_address": "0xb11e74",
+   "old": "00000000",
+   "new": "52f804cb"
+  },
+  {
+   "ram_address": "0xb11e78",
+   "old": "00000000",
+   "new": "10e09a42"
+  },
+  {
+   "ram_address": "0xb11e7c",
+   "old": "00000000",
+   "new": "09d2d0f8"
+  },
+  {
+   "ram_address": "0xb11e80",
+   "old": "00000000",
+   "new": "00c0d2f8"
+  },
+  {
+   "ram_address": "0xb11e84",
+   "old": "00000000",
+   "new": "00e0ccf3"
+  },
+  {
+   "ram_address": "0xb11e88",
+   "old": "00000000",
+   "new": "0b1ccef3"
+  },
+  {
+   "ram_address": "0xb11e8c",
+   "old": "00000000",
+   "new": "0b1ef445"
+  },
+  {
+   "ram_address": "0xb11e90",
+   "old": "00000000",
+   "new": "02d850f8"
+  },
+  {
+   "ram_address": "0xb11e94",
+   "old": "00000000",
+   "new": "04cb01e0"
+  },
+  {
+   "ram_address": "0xb11e98",
+   "old": "00000000",
+   "new": "52f804cb"
+  },
+  {
+   "ram_address": "0xb11e9c",
+   "old": "00000000",
+   "new": "ccf30b1e"
+  },
+  {
+   "ram_address": "0xb11ea0",
+   "old": "00000000",
+   "new": "aeeb0b0e"
+  },
+  {
+   "ram_address": "0xb11ea4",
+   "old": "00000000",
+   "new": "5fea5e0e"
+  },
+  {
+   "ram_address": "0xb11ea8",
+   "old": "00000000",
+   "new": "4cea9c0c"
+  },
+  {
+   "ram_address": "0xb11eac",
+   "old": "00000000",
+   "new": "0cf0030c"
+  },
+  {
+   "ram_address": "0xb11eb0",
+   "old": "00000000",
+   "new": "28bf4fea"
+  },
+  {
+   "ram_address": "0xb11eb4",
+   "old": "00000000",
+   "new": "8c0caeeb"
+  },
+  {
+   "ram_address": "0xb11eb8",
+   "old": "00000000",
+   "new": "070eae45"
+  },
+  {
+   "ram_address": "0xb11ebc",
+   "old": "00000000",
+   "new": "d6d2be44"
+  },
+  {
+   "ram_address": "0xb11ec0",
+   "old": "00000000",
+   "new": "4cea0e1c"
+  },
+  {
+   "ram_address": "0xb11ec4",
+   "old": "00000000",
+   "new": "ddf820e0"
+  },
+  {
+   "ram_address": "0xb11ec8",
+   "old": "00000000",
+   "new": "4cea0e0c"
+  },
+  {
+   "ram_address": "0xb11ecc",
+   "old": "00000000",
+   "new": "baf1000f"
+  },
+  {
+   "ram_address": "0xb11ed0",
+   "old": "00000000",
+   "new": "0bd08aea"
+  },
+  {
+   "ram_address": "0xb11ed4",
+   "old": "00000000",
+   "new": "0c0e5fea"
+  },
+  {
+   "ram_address": "0xb11ed8",
+   "old": "00000000",
+   "new": "1e1e02d1"
+  },
+  {
+   "ram_address": "0xb11edc",
+   "old": "00000000",
+   "new": "5aea0c0a"
+  },
+  {
+   "ram_address": "0xb11ee0",
+   "old": "00000000",
+   "new": "c4e7c845"
+  },
+  {
+   "ram_address": "0xb11ee4",
+   "old": "00000000",
+   "new": "38bf48f8"
+  },
+  {
+   "ram_address": "0xb11ee8",
+   "old": "00000000",
+   "new": "04abe246"
+  },
+  {
+   "ram_address": "0xb11eec",
+   "old": "00000000",
+   "new": "bee70699"
+  },
+  {
+   "ram_address": "0xb11ef0",
+   "old": "00000000",
+   "new": "04310829"
+  },
+  {
+   "ram_address": "0xb11ef4",
+   "old": "00000000",
+   "new": "add1049a"
+  },
+  {
+   "ram_address": "0xb11ef8",
+   "old": "00000000",
+   "new": "8fe7baf1"
+  },
+  {
+   "ram_address": "0xb11efc",
+   "old": "00000000",
+   "new": "000f03d0"
+  },
+  {
+   "ram_address": "0xb11f00",
+   "old": "00000000",
+   "new": "c84538bf"
+  },
+  {
+   "ram_address": "0xb11f04",
+   "old": "00000000",
+   "new": "48f804ab"
+  },
+  {
+   "ram_address": "0xb11f08",
+   "old": "00000000",
+   "new": "0598b8eb"
+  },
+  {
+   "ram_address": "0xb11f0c",
+   "old": "00000000",
+   "new": "000010f0"
+  },
+  {
+   "ram_address": "0xb11f10",
+   "old": "00000000",
+   "new": "040f08d0"
+  },
+  {
+   "ram_address": "0xb11f14",
+   "old": "00000000",
+   "new": "4ff6e071"
+  },
+  {
+   "ram_address": "0xb11f18",
+   "old": "00000000",
+   "new": "c3f6fe71"
+  },
+  {
+   "ram_address": "0xb11f1c",
+   "old": "00000000",
+   "new": "c8453cbf"
+  },
+  {
+   "ram_address": "0xb11f20",
+   "old": "00000000",
+   "new": "48f8041b"
+  },
+  {
+   "ram_address": "0xb11f24",
+   "old": "00000000",
+   "new": "043009b0"
+  },
+  {
+   "ram_address": "0xb11f28",
+   "old": "00000000",
+   "new": "bde8f08f"
+  }
+ ],
+ "guards": [
+  {
+   "ram_address": "0xb11d80",
+   "bytes": "00000000000000000000000000000000"
+  },
+  {
+   "ram_address": "0xb11f2c",
+   "bytes": "00000000000000000000000000000000"
+  },
+  {
+   "ram_address": "0x6e49fa",
+   "bytes": "f0b503af2de9000b4668002500200024"
+  },
+  {
+   "ram_address": "0xbfb7f0",
+   "bytes": "000008ff000003000000000000000bff"
+  },
+  {
+   "ram_address": "0x7d63e0",
+   "bytes": "059940ea01050698061d079831192044"
+  }
+ ],
+ "restore": "put back commit before cave (G17 -> F17 -> E17 -> D17), or cold boot (battery out for 10 seconds)"
+}

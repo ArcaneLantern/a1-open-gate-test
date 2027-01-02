@@ -125,7 +125,7 @@ def body(build, setup):
         assert len(got) == 1, (name, got)
         return got.pop()
     cases = [("stock", (), STOCK_STEP)]
-    for label, name, size in (("ogsq", "ogsq_%s_v5" % tag, True), ("real rows v5", "ogh2880_%s_v5" % tag, True), ("real rows v6", "ogh2880_%s_v6" % tag, True), ("bottom band (test 5)", "ogbb_%s_v5" % tag, False)):
+    for label, name, size in (("ogsq", "ogsq_%s_v5" % tag, True), ("real rows v5", "ogh2880_%s_v5" % tag, True), ("real rows v6", "ogh2880_%s_v6" % tag, True), ("bottom band (test 5)", "ogbb_%s_v6" % tag, False)):
         if not (ROOT / "modding/designs" / (name + ".json")).is_file():
             continue                                       # a kit holds the current design files only
         designs, step = (name,) + ((size_step,) if size else ()), steps(name)

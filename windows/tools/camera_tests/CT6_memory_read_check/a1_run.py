@@ -60,6 +60,8 @@ A write step's result no longer lists the ten folders of /proc/driver/pcie as pr
 Kit 0.15 (2026-12-31): the real-rows step (R5; R6 puts it back) is corrected (THE REAL ROWS' SHAPE, below). No other step and no other library changed. A report also knows stored records that
 the camera has worked out again, as a PAL camera does on every way between Still and Movie (found by marcusguacamole on an A1 II, issue 5 of its kit's repository), and says what to do. The apply
 script warns of the frame rates and formats that it does not set up: a recording in one of them froze an A1 (rrm30008, issue 2).
+
+Kit 0.16 (2027-01-02): the sensor step of test 5 (T5; T6 puts it back) is corrected (THE COLUMNS, below). No other step and no other library changed.
 """
 import argparse
 import functools
@@ -107,7 +109,7 @@ LEVELS = {"check": 101, "dump": 102}              # numbers outside the A7 IV ru
 # empty held a row count (8 places in test 5's design, ogbb); they stay empty since then. An A1 II restarted with the v4 designs, in both of
 # its runs (its kit 5.3; jacky5ting-ops, 26 December 2026).
 # Kit 0.12 (2026-12-26), THE VERSION THAT RECORDED: from the values of kit 0.8, which recorded on an A1 II, to those of kit 0.11, which restarted the same
-# camera, the start row, the margins and those record places all changed. So the runs do not say which of the changes restarts it.
+# camera, the start row, the margins and those record places all changed. So the runs do not say which of the changes restarts it. (THE COLUMNS, below, most likely do.)
 # The v5 designs (ogsq, ogh2880, ogbb) are kit 0.8's v2 ones with one change: the window starts on row 87 instead of 83, and the places that name that row
 # go with it. 87 is on the 8-row step, and the whole window (rows 87 to 5878) lies inside the rows that Sony's own modes read (82 to 5889). The margins are
 # kit 0.8's again, the stock 8 rows in those 16 places too, though this frame has 6. Only the pair for RAW output over HDMI, which ordinary recording does
@@ -117,8 +119,15 @@ LEVELS = {"check": 101, "dump": 102}              # numbers outside the A7 IV ru
 # Kit 0.15 (2026-12-31), THE REAL ROWS' SHAPE: R5's design up to kit 0.14 (ogh2880_a1_v5) left the sampling ratio in the stored records (+4 to +7) at the camera's own value. From it
 # the camera's resize calculation works out which part of the picture goes into the file. With the stock ratio that is the middle 4320x2430 of the 4320x2880, stretched to 2,560
 # rows: the normal 16:9 framing, 1.185 times too tall. v6 has the ratio of the open gate (27/16 for the rows, as in L5): all 2,880 rows, in the right shape. Shown in emulation on
-# the camera's own resize code, which gives the very numbers that cameras gave in three dumps (modding/a1/emu_fit_rows_a1.py). v6 HAS NOT RUN ON A CAMERA; v5 ran once, on an A1, for
-# six seconds (hehemetaball-stack, issue 5). T5 keeps the stock ratio on purpose: its picture is the normal 16:9 one.
+# the camera's own resize code, which gives the very numbers that cameras gave in three dumps (modding/a1/emu_fit_rows_a1.py). On an A1, v5 ran once, for
+# six seconds, and v6 a day later for 11, in the right shape (hehemetaball-stack, issue 5, 30 and 31 December 2026). T5 keeps the stock ratio on purpose: its picture is the normal 16:9 one.
+#
+# Kit 0.16 (2027-01-02), THE COLUMNS: the camera makes each picture in two halves, left and right. At +0x55e the record of the right half names the first COLUMN that this half hands on: 16 in the
+# full-frame 4K modes, where the halves overlap. Our builder had taken that number for a row, the one on which the first stage starts, rounded up to 16. In ogsq_v5 and ogh2880_v6 that stage starts on
+# row 14, as in stock, and 16 is right. In test 5 (ogbb) it starts on row 458, and v5 had 464 there: 832 of the 1,280 columns. Such a picture is never finished, and after 11 of them the camera
+# restarts by itself. In all of Sony's own movie records that we read, a half hands on just as many columns as its later stages wait for; the builder checks it now (columns() in
+# modding/a1/a1_rows.py). v6 leaves the camera's own 16: two bytes in each of two records, and nothing else. It HAS NOT RUN ON A CAMERA. The v4 open gate had the same fault, 32 instead
+# of 16 (1,264 of 1,280 columns): the most likely reason for the restarts of kit 5.3 of the A1 II.
 WRITE_STEPS = {
     # P16/P17 (test7): fhband_a1_v4, four register-matrix words and nothing else (the first row's high byte is the same as in stock). As many rows
     # as stock, 120 rows of the picture further up: no stage can run out of rows, and the framing moves by about 5% of the picture height.
@@ -135,12 +144,12 @@ WRITE_STEPS = {
     "R5": ("libJit_a1_R5.so", "746082f51bfc147c4241f5fd911cf2dadfbbe982c6ab9aa39406c3361c92591f",
            "apply the sensor-side design ogh2880_a1_v6 (the same full-height window; the first scaler keeps every row: 4320x2880 front end)"),
     "R6": ("libJit_a1_R6.so", "affb1091b31db027abecf6f643d4b281ad218ce55e50a2d124ea02c242b25c25", "put back the sensor-side design ogh2880_a1_v6"),
-    # T5/T6 (test5): ogbb_a1_v5 = the full design's sensor side with the stock-size 2,446-row stage taken 444 rows further down, so that its last row
+    # T5/T6 (test5): ogbb_a1_v6 = the full design's sensor side with the stock-size 2,446-row stage taken 444 rows further down, so that its last row
     # is the last one the sensor sends (first scaler 1:1): a normal 16:9 picture framed about 9% lower if the full height arrives, a band at the
     # bottom and a restart if it does not. A diagnostic for the case that the full apply restarts the camera.
-    "T5": ("libJit_a1_T5.so", "a9e9295249d3a639ce07209a0a353756cac87f267504770384de5978b53ddebc",
-           "apply the diagnostic sensor step ogbb_a1_v5 (full-height sensor window, the stock-size picture taken from the bottom of the frame: test5)"),
-    "T6": ("libJit_a1_T6.so", "f2ba7103bf2dd7c236844afe5c668d86af528b2f4ac6e61cbbcaa664a2ea3fe0", "put back the diagnostic sensor step ogbb_a1_v5"),
+    "T5": ("libJit_a1_T5.so", "24e139a450b7f28efa8cdb282a1cc5dbb6ab85606dec32351d5ad377acef5f30",
+           "apply the diagnostic sensor step ogbb_a1_v6 (full-height sensor window, the stock-size picture taken from the bottom of the frame: test5)"),
+    "T6": ("libJit_a1_T6.so", "dd6d77024dd457004f06b7fde8e9b55aa88e3c7eb21074f99f308e95d12ed9b3", "put back the diagnostic sensor step ogbb_a1_v6"),
     "L16": ("libJit_a1_L16.so", "ece6a629f0ad7e8ad4523ed1f2b34f25a6f25f2a9dce394d1a5f7264d83c0951", "apply the output size outsz2560_a1_v1 (one word)"),
     "L17": ("libJit_a1_L17.so", "9a48fd4ae87c50e8c42346438ed04a4df994d443e75d7f1b38c4ba43cd3869b3", "put back the output size outsz2560_a1_v1"),
     # L19: the encoder side with the MP4 header heights (ogfile2560_hs_s_a1_v2: tkhd, stsd and Sony's PROF say 3840x2560). L20 puts back
@@ -177,7 +186,7 @@ PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
 # exception") is the function at 0x42b134 of this firmware's cpapp-b.bin; the crash records that testers' cameras kept hold the same addresses.
 # What each step writes: its design file (tools/modding/designs), which the last lines compare the camera with, place by place; its name there; and
 # what record_state() calls the stored records that it leaves.
-DESIGNS = {"P16": "fhband_a1_v4", "L5": "ogsq_a1_v5", "R5": "ogh2880_a1_v6", "T5": "ogbb_a1_v5", "L16": "outsz2560_a1_v1",
+DESIGNS = {"P16": "fhband_a1_v4", "L5": "ogsq_a1_v5", "R5": "ogh2880_a1_v6", "T5": "ogbb_a1_v6", "L16": "outsz2560_a1_v1",
            "L19": "ogfile2560_hs_s_a1_v2", "N19": "ogfile2560_hs_s_a1_v1", "M19": "ogfile2560_hs_s_a1_v3", "S16": "lcdratio32_a1_v1", "W16": "lcdfill_a1_v1"}
 STEP_NAMES = {"P16": "picture window of test 7", "L5": "sensor side", "R5": "sensor side, real rows", "T5": "sensor side of test 5",
               "L16": "output size", "L19": "encoder side", "N19": "encoder side without the header heights", "M19": "encoder side with 29.97p", "S16": "screen and viewfinder", "W16": "3:2 rear screen"}
@@ -199,7 +208,7 @@ SAYS = what_it_says.camera(
 LEVELS.update({k: {"L": 200, "S": 300, "C": 400, "N": 500, "I": 700, "R": 800, "W": 900, "T": 1100, "P": 1200, "M": 1300, "J": 1400, "H": 1500}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 # The libraries of the sensor steps, of the 29.97p steps and of the 59.94p one print the build id of their design; a step whose library prints another one
 # does not count as done.
-STEP_BUILD = {"L5": "6c2685449da33981b50a127941d4cd51", "R5": "db05182560cce22905d0e68d598ea7e4", "T5": "dae5995b1417a1423377a6c87ce8aea3",
+STEP_BUILD = {"L5": "6c2685449da33981b50a127941d4cd51", "R5": "db05182560cce22905d0e68d598ea7e4", "T5": "64fdbee5d668891f2df8e3148889b708",
               "P16": "063d87d3f859ca23b05d8a6434b68782", "M19": "ea6d4e4fc0dd36b9350d86b7003d8f7e", "J19": "0992ace09baffb43f69d07afca2975b9",
               "H19": "ea4fa046330c098167a53699da0501b0"}
 STEP_BUILD.update({"L6": STEP_BUILD["L5"], "R6": STEP_BUILD["R5"], "T6": STEP_BUILD["T5"], "P17": STEP_BUILD["P16"], "M20": STEP_BUILD["M19"], "J20": STEP_BUILD["J19"], "H20": STEP_BUILD["H19"]})

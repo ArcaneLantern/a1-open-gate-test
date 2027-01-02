@@ -28,8 +28,8 @@ shown at 3:2 on the rear screen, with the C3 button cycling an anamorphic previe
 IT RECORDS: on 28 December 2026 an A1 made a clean 3840x2560 clip of the whole 3:2 picture with these steps, without a restart (rrm30008 with
 kit 0.13, issue 2). An A1 II, whose sensor tables are the same, had done so with the same values two days before (jacky5ting-ops, issue 4 of the
 A1 II kit). With kit 0.14 that A1 and a second one recorded more of them, at 29.97p as well, and the first one also at 59.94p (rrm30008, issue 2; hehemetaball-stack,
-issue 3). R5 has run once, for six seconds, in the form of kit 0.14 (hehemetaball-stack, issue 5): its picture must have been 1.185 times too tall (THE REAL ROWS, below). The corrected
-one of kit 0.15 has not run on a camera, and neither have T5 and P16 on an A1. How it is built (modding/A1_PORT.md and its part notes):
+issue 3). With kit 0.15 the second one recorded with R5 too, for 11 seconds, in the right shape (issue 5; THE REAL ROWS, below). T5, corrected in kit 0.16 (THE COLUMNS, below), and P16
+have not run on a camera in their present form. How it is built (modding/A1_PORT.md and its part notes):
   - The A1 reads its full-frame 4K picture 2x2-binned from a 16:9 band of the sensor (4320x2430). The picture has its own window registers
     (on/off, first row, rows / 4); the 4K modes leave them off, and the sensor then sends that fixed band. L5 switches the window on at the
     full height in the 4K modes' own sensor setting (4320x2880, 3:2) with the autofocus rows to match, keeps the 4K mode's line timing, and
@@ -67,8 +67,8 @@ one of kit 0.15 has not run on a camera, and neither have T5 and P16 on an A1. H
 
   THE VERSION THAT RECORDED (kit 0.12). The values of kit 0.11 (kit 5.3 of the A1 II) broke up the live picture and restarted the A1 II that had
   recorded with those of kit 0.8 (kit 5.0 there), in both of its runs (jacky5ting-ops, 26 December 2026). Between the two the start row, the
-  margins and those places in the picture records had all changed, so the runs do not say which of them does it. This kit takes kit 0.8's open
-  gate again and changes one thing: the window starts on row 87 instead of 83, on the step of 8 rows, and the places that name that row go with
+  margins and those places in the picture records had all changed, so the runs do not say which of them does it (most likely THE COLUMNS, below). Kit 0.12 took kit 0.8's open
+  gate again and changed one thing: the window starts on row 87 instead of 83, on the step of 8 rows, and the places that name that row go with
   it. The margins are the old ones again. Only the records for RAW output over HDMI, which ordinary recording does not use, keep their 98
   places empty, as the camera leaves them. With the same values the A1 II then recorded two clean 3:2 clips, without a restart (its kit 5.4,
   26 December 2026), and so did an A1 with kit 0.13 (28 December).
@@ -111,13 +111,21 @@ one of kit 0.15 has not run on a camera, and neither have T5 and P16 on an A1. H
   THE REAL ROWS (kit 0.15; R5, --real-rows). Up to kit 0.14 the stored records of this step kept the camera's own sampling ratio. The camera's resize calculation then takes the middle 2,430
   of the 2,880 rows and stretches them to 2,560: the normal 16:9 framing, 1.185 times too tall. The one time it ran, on an A1, for six seconds, that went unnoticed, by us as well.
   Now the records carry the ratio of L5, and the whole picture goes into the file in its right shape: shown with the camera's own calculation in emulation, which for other states
-  gives the very numbers that three dumps of testers' cameras hold (emu_fit_rows_a1.py, in the modding folder).
+  gives the very numbers that three dumps of testers' cameras hold (emu_fit_rows_a1.py, in the modding folder). On 31 December 2026 it recorded on an A1 (hehemetaball-stack, issue 5):
+  264 pictures in the right shape, no restart, and no more detail than with L5, not even at 3x magnification. So L5 stays the one to use.
+
+  THE COLUMNS (kit 0.16; T5, test5). The camera makes each picture in two halves, left and right. One number in the right half's record is the first COLUMN that this half hands on: 16 in
+  the full-frame 4K modes, where the halves overlap. Our builder had taken it for a row: the one on which the first stage starts, rounded up to 16. In the open gate and the real rows that
+  stage starts on row 14, as in stock, and 16 is right. In test 5 it starts on row 458, and the number became 464: the right half handed on 832 of its 1,280 columns. Such a
+  picture is never finished, and after 11 of them the camera restarts by itself. So up to kit 0.15 this test could only restart a camera, whatever its sensor sends. Now the number is the
+  camera's own again. The open gate of kit 0.11 had the same fault (32 instead of 16), and that is the most likely reason for its two restarts on an A1 II (its kit 5.3). All of it comes from
+  the camera's own tables and code, read and run on a PC. The corrected test has not run on a camera.
 
   WHAT TO RUN, in this order:
     apply  the full open gate (the launcher open_gate_apply)
     apply --rate30  the same with 29.97p (30p) as well (the launcher open_gate_apply_rate30): after the plain one has worked on your camera
     apply --rate60  the same with 59.94p and 50p (60p / 50p) too (the launcher open_gate_apply_rate60): after the plain one as well
-    test5  only if the full open gate restarts the camera. T5 only (ogbb_a1_v5): the full height, with the stock-size picture taken from the
+    test5  only if the full open gate restarts the camera. T5 only (ogbb_a1_v6): the full height, with the stock-size picture taken from the
            BOTTOM of the frame. It shows whether the rows below the stock band arrive.
     test7  only if the full open gate's picture has bands or a colour cast. P16 only (fhband_a1_v4): the picture window on, with as many rows as
            stock, moved up by 120 rows of the picture. No stage can run out of rows. The framing moves by about 5% of the picture height: more
@@ -813,12 +821,13 @@ def main():
                 say("  the longest two minutes, with AF-C. An A1 II has done more with the same values: a take of 3 minutes in XAVC S-I 4K, and a clip with SteadyShot on. Still open")
                 say("  on an A1: whether AF-C stays on the subject, SteadyShot, 25p, long takes, and playback in the camera. Please tell us what you find.")
             elif a.what == "apply":
-                say("THIS SENSOR STEP HAS NOT RUN ON A CAMERA IN THIS FORM YET. The one of kit 0.14 recorded for six seconds on an A1, without a restart (30 December 2026), but it had")
-                say("  a fault: the A1's own resize code, run on a PC, takes only the middle 2,430 of its 2,880 rows for the file, so the picture is 1.185 times too tall. This one is")
-                say("  corrected, and checked in the same way. The one of open_gate_apply never had that fault, and has recorded much more.")
+                say("THIS SENSOR STEP HAS RECORDED ON AN A1: on 31 December 2026 (kit 0.15), for 11 seconds in XAVC S 4K at 23.98p, in the right shape and without a restart. Its owner compared")
+                say("  the clip with one of the plain open_gate_apply and saw no more detail, not even at 3x magnification. So the plain one stays the one to use. Nobody has reported")
+                say("  long takes, 30p, 60p, XAVC HS or XAVC S-I with this one.")
             else:
-                say("THIS SENSOR STEP HAS NOT RUN ON AN A1 YET (the one of open_gate_apply has, and it records). It was checked against the A1's own")
-                say("  firmware code and tables in emulation only.")
+                say("THIS TEST HAS NOT RUN ON A CAMERA IN THIS FORM YET. Up to kit 0.15 it had a fault of ours that restarts any camera, so it could not have told us anything: the right half")
+                say("  of the picture handed on only 832 of its 1,280 columns. It is corrected now, and checked against the A1's own firmware code and tables in emulation only.")
+                say("  The sensor step of open_gate_apply does not have that fault, and it records.")
         if a.what not in ("screen",):
             say("  Possible outcomes are listed in README.md. A restart is harmless: the patch is memory only, the camera comes back stock.")
         if a.what == "apply":

@@ -54,8 +54,15 @@ Version 6 (2026-12-31, only with --real-rows, and the default there): the real r
 resize calculation (A1 II 0xbced5c, A1 0xa2795e) works out from that ratio how many rows make a 16:9 picture: with 2/1 it takes the middle 4320 x 2430 of the 4320 x 2880 front
 end and makes 2,560 rows of them, so a clip has the normal 16:9 framing and everything in it is 1.185 times too tall (build/emu_fit_rows_a1.py). v5's one recording (6 seconds on an A1,
 30 December 2026) was judged by its bands, its colours and the seam only. v6 is v5 with the squeezed form's ratio, 27/16 over 2/1: the calculation then takes all 2,880 rows, in
-the right shape. Its stored records are those of ogsq v5, its tables and picture records those of ogh2880 v5; both have recorded, the two together have not run on a camera.
-  --v1, --v2, --v3, --v4  the old designs, byte for byte; --real-rows --v5 that one (--v1 also for --bottom-rows N)     --out DIR   write the design and its evidence there instead
+the right shape. Its stored records are those of ogsq v5, its tables and picture records those of ogh2880 v5. It ran on an A1 on 31 December 2026: 11 seconds at 23.98p, the right shape.
+
+The bottom band's version 6 (2027-01-02, the default with --bottom-band): v1 to v5 took field +0x55e of the right picture record for a ROW. It is a COLUMN, the first one that half of the picture hands
+on: 16 in the 4K modes. The row model had "first row of the stage, rounded up to 16" for it, which the family's four pairs obey by chance; with the stage 444 rows further down it wrote 464, and the
+right half handed on 832 of the 1,280 columns that every stage behind it waits for. Such a picture is never finished, and the camera restarts itself (build/a1_rows.py, column_faults). v6 is v5 with
+the stock column, and nothing else. It has not run on a camera. For the designs of today every row rule, the rounded ones too, now has to hold in every movie mode of the camera: no rule for +0x55e does, so
+it stays stock, and +0x698, +0xa48, +0xae8, +0xb88 are half the stage's rows rounded UP to 8 (the same numbers in every design so far). ogsq v3 and v4 and ogh2880 v3 and v4, whose stage starts on row 18, had
+the same fault (1,264 of 1,280): that is why v4 restarted an A1 II. ogsq v5 and ogh2880 v5 and v6 start on the stock row, where the wrong rule gave the right 16: they stay byte for byte as they are.
+  --v1, --v2, --v3, --v4  the old designs, byte for byte; --v5 with --real-rows or --bottom-band those (--v1 also for --bottom-rows N)     --out DIR   write the design and its evidence there instead
 """
 import hashlib
 import json
@@ -87,8 +94,9 @@ V1 = "--v1" in sys.argv                               # the designs of 2026-11-2
 V2 = "--v2" in sys.argv                               # the designs of 2026-12-24, byte for byte (blue cast and bands on the A1 II: a1_rows.py)
 V3 = "--v3" in sys.argv                               # the designs of 2026-12-25, byte for byte (16 record fields with the stock margin: a1_rows.py)
 V4 = "--v4" in sys.argv                               # the designs of 2026-12-26, byte for byte (kit 5.3 / 0.11; they restart the camera, cause not known)
-V5 = "--v5" in sys.argv                               # --real-rows as built on 2026-12-26, byte for byte (its picture is 1.185 times too tall)
-VER = 1 if V1 else 2 if V2 else 3 if V3 else 4 if V4 else 6 if REAL and not V5 else 5
+V5 = "--v5" in sys.argv                               # as built on 2026-12-26, byte for byte: --real-rows (1.185 times too tall), --bottom-band (its right half hands on 832 of 1,280 columns)
+VER = 1 if V1 else 2 if V2 else 3 if V3 else 4 if V4 else 6 if (REAL or BOTTOM) and not V5 else 5
+OLD = V1 or V2 or V3 or V4 or V5                      # the old designs keep the row rules they were built with
 OUTDIR = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else None         # write the design and its evidence there
 assert V1 or LADDER is None, "the ladder's rungs are v1 designs: add --v1"
 BOTTOM_ROWS = LADDER if LADDER is not None else (450 if V1 else 444)      # the stage starts so many rows below its stock place; from v2
@@ -97,7 +105,8 @@ if V1:
     NAME = ("ogbb_a1_v1" if BOTTOM_ROWS == 450 else "ogbb%d_a1_v1" % BOTTOM_ROWS) if BOTTOM else "ogh2880_a1_v1" if REAL else "ogsq_a1_v1"
 else:
     NAME = ("ogbb_a1" if BOTTOM else "ogh2880_a1" if REAL else "ogsq_a1") + "_v%d" % VER
-BUILD_IDS = {"ogh2880_a1_v6": "db05182560cce22905d0e68d598ea7e4",
+BUILD_IDS = {"ogbb_a1_v6": "64fdbee5d668891f2df8e3148889b708",
+             "ogh2880_a1_v6": "db05182560cce22905d0e68d598ea7e4",
              "ogsq_a1_v5": "6c2685449da33981b50a127941d4cd51", "ogh2880_a1_v5": "d6643e155754303282cb3d6781ee162b",
              "ogbb_a1_v5": "dae5995b1417a1423377a6c87ce8aea3",
              "ogsq_a1_v4": "3125a0b06cdaa1360977488906c5c335", "ogh2880_a1_v4": "a0cd29627a08643294b071a2c6c219a5",
@@ -130,6 +139,12 @@ NOT_SHOWN6 = ["that it runs: ogh2880 v5, the same but for the ratio, recorded 6 
               "together have not run on a camera",
               "what the stock margin (8 rows) in 16 fields of each picture-record pair does; this frame has 6 (left as in v2 on purpose, build/a1_rows.py)",
               "autofocus at full height (the autofocus layouts stay stock, as on the bodies whose open gate works)", "anything else on a camera"]
+if BOTTOM:
+    WHY6 = ("v1 to v5 took field +0x55e of the right picture record for a row and moved it with the stage, 16 -> 464. It is a column, the first one that half of the picture hands on: 832 of 1,280 columns were "
+            "left, so the picture is never finished and the camera restarts itself (build/a1_rows.py, column_faults). v6 is v5 with the stock column, 16, in the two right records and nothing else")
+    NOT_SHOWN6 = ["that it runs: v1 restarted both bodies (it also waited for rows that never came), v2 to v5 were never run, and no design has run yet with the right half's first column put right",
+                  "that the clip is framed about 9 % of the picture's height lower, as the stage's place says",
+                  "autofocus (the autofocus layouts stay stock, as on the bodies whose open gate works)", "anything else on a camera"]
 NOT_SHOWN5 = ["that it runs: v2, the same but for the start row, recorded on an A1 II, but this design has not run on a camera",
               "a clean picture: v2's blue cast and bands every 8 sensor rows are put down to its start row; test 7 v3, on the 8-row step, had neither, at the stock height",
               "that a step of 8 rows is enough: the three stock starts of this sensor mode also agree in steps of 16, and 87 does not (what v2 recorded repeats every 8 rows)",
@@ -355,18 +370,33 @@ def value(rule, base_v, g0, g):
     return v
 
 
-def fits(cands, v, gx):
-    """The first candidate rule (kind, k, rounding or None) that every pair of the family obeys exactly."""
+LAST_ROW = 0x2A0                                       # the frame's last row: it counts the autofocus rows, whose layout differs in the other sensor modes; a1_rows.py and main() check it on its own
+NO_AF = ("H", "row", "H+row", "act", "first", "act+first", "margin")                     # the terms without the autofocus rows
+
+
+def movie_pairs():
+    """Every picture-record pair of this camera with a movie output: {(left, right): one of its modes}. Stills and the pair for RAW output leave the output's fields empty."""
+    pairs = {}
+    for m, r in S.records(BUILD)[0].items():
+        if len(r) >= 2 and r[0] != r[1]:
+            pairs.setdefault(tuple(r[:2]), m)
+    return {k: m for k, m in pairs.items() if u16(X, k[1] - B + R.COL_OUT)}
+
+
+def fits(cands, v, gx, also=()):
+    """The first candidate rule (kind, k, rounding or None) that every pair of the family obeys exactly. A rounded rule has so much play that four pairs can obey it by chance: it also has to give the
+    values in `also`, [(geometry, value)]."""
     for kind, k in cands:
         if all(Fr(v["A"]) + k * (TERMS[kind](gx[n]) - TERMS[kind](gx["A"])) == v[n] for n in v):
             return (kind, k, None)
-    for kind, k in cands:                                       # a rounded term: round(k * term + c, m), one c for the family
-        for how in ROUND:
-            for m in (1, 4, 8, 16):
-                c0 = v["A"] - k * TERMS[kind](gx["A"])            # only constants that can give pair A's value
-                for c in range(int(c0) - m - 1, int(c0) + m + 2):
-                    if all(ROUND[how](k * TERMS[kind](gx[n]) + c, m) == v[n] for n in v):
-                        return (kind, k, (how, m, c))
+    for plain in (True, False) if also else (False,):           # with `also`: a rounding without a constant first, as Sony's are
+        for kind, k in cands:                                   # a rounded term: round(k * term + c, m), one c for the family
+            for how in ROUND:
+                for m in (1, 4, 8, 16):
+                    c0 = v["A"] - k * TERMS[kind](gx["A"])        # only constants that can give pair A's value
+                    for c in (0,) if plain else range(int(c0) - m - 1, int(c0) + m + 2):
+                        if all(ROUND[how](k * TERMS[kind](gx[n]) + c, m) == v[n] for n in v) and all(ROUND[how](k * TERMS[kind](g) + c, m) == w for g, w in also):
+                            return (kind, k, (how, m, c))
     return None
 
 
@@ -378,6 +408,7 @@ def fit_rules(M, fam):
     recs = {n: pair(a) for n, (a, _) in fam.items()}
     gx = {n: xgeom(m, recs[n]) for n, (_, m) in fam.items()}
     planner = set(range(N.COLS[0], N.COLS[1], 2))
+    every = [] if OLD else [(dict(zip("LR", (rd(a, SIZE) for a in k))), geom(m)) for k, m in movie_pairs().items()]
     rules, column_like, unexplained, ambiguous = {}, {}, {}, {}
     for h in "LR":
         rules[h], column_like[h], unexplained[h], ambiguous[h] = {}, [], [], []
@@ -385,7 +416,7 @@ def fit_rules(M, fam):
             v = {n: u16(recs[n][h], o) for n in recs}
             if len(set(v.values())) == 1 or o in M.packer or o in planner:
                 continue
-            r_row, r_out = fits(CANDS, v, gx), fits(OUTCANDS, v, gx)
+            r_row, r_out = fits(CANDS, v, gx, [(g, u16(r[h], o)) for r, g in every if o != LAST_ROW]), fits(OUTCANDS, v, gx)
             if r_row and r_out:
                 ambiguous[h].append((hex(o), str(r_row), str(r_out)))
             if r_row and not r_out:
@@ -428,12 +459,12 @@ def main():
     rules, column_like, gm, unexplained, ambiguous = fit_rules(M, FAMILY)
     print("rules", {h: len(r) for h, r in rules.items()}, "column/output", {h: len(c) for h, c in column_like.items()},
           "unexplained", {h: [hex(o) for o in u] for h, u in unexplained.items()}, "ambiguous", ambiguous)
-    # rules in H / window row only, checked on the other families too
-    other = {n: (pair(a), geom(m)) for n, (a, m) in OTHER.items()}
+    # rules in H / window row only, checked on the other families too; since 2027-01-02 in every movie mode of the camera, and the rounded ones with them
+    other = {n: (pair(a), geom(m)) for n, (a, m) in (OTHER if OLD else {hex(m): (dict(zip("LR", k)), m) for k, m in movie_pairs().items()}).items()}
     other_bad = []
     for h in "LR":
         for o, rule in rules[h].items():
-            if rule[0] in ("H", "row", "H+row", "act", "first", "act+first", "margin") and rule[2] is None:
+            if rule[0] in NO_AF and (rule[2] is None or not OLD):
                 for n, (rec, g) in other.items():
                     want = value(rule, Fr(u16(pair(FAMILY["A"][0])[h], o)), gm["A"], g)
                     if want != u16(rec[h], o):
@@ -508,7 +539,7 @@ def main():
     rows = None
     if not V1:              # no stage may wait for a row the sensor does not send; here every count is the same: 283 + 12 + 2,894 = 3,189 rows
         new_sites = [(int(s["addr"], 16), bytes.fromhex(s["new"])) for s in sites]
-        rows = R.require(sys.modules[__name__], new_sites, MODES, NAME, old=V2 or V3, stock_margin=VER >= 5 and not BOTTOM, inside=VER >= 5)
+        rows = R.require(sys.modules[__name__], new_sites, MODES, NAME, old=V2 or V3, stock_margin=VER >= 5 and not BOTTOM, inside=VER >= 5, all_columns=not OLD)
         assert rows["sent"] == rows["tables_count"] == rows["picture_stage_waits_for"] == 283 + 12 + sum(ROWS) and rows["autofocus_rows"] == rows["autofocus_rows_in_record"] == 283, rows
         assert rows["picture_starts_at"] == rows["picture_rows_start_at"] + (2 + BOTTOM_ROWS if BOTTOM else ROWS[0]), rows
         print("rows per frame:", {k: v for k, v in rows.items() if isinstance(v, int)})

@@ -50,10 +50,16 @@ all six stock settings. The v2 and v3 designs left 16 of them at the stock margi
 The pair for RAW output over HDMI (modes 0x2820 and 0x28c0) leaves 302 fields empty in stock where the 4K pair holds a value (90 of the 268 among them), and
 they must stay empty. v1 to v3 wrote row counts into 98 of them (the full open gate) or 8 (the bottom band, whose v4 is right). The mode swap fills them all.
 
-What these rules do not explain (2026-12-26): ogsq_a1m2_v4 obeys all of them and RESTARTED an A1 II, twice (kit 5.3), where v2 had recorded (kit 5.0). Between the two the window's
-start went from 83 to 79, the frame's margins from 2 + 6 / 6 to 6 + 4 / 4 (2 spare rows instead of 4 behind the first scaler), and 16 margin fields from 8 to 4. Which of
-them did it is not known. v5 is v2 with the start on 87 and nothing else, so it keeps the stock 8 in those 16 fields where its frame has 6 (stock_margin below), and its window
-lies inside the rows Sony's own full-height modes read, 82 .. 5,889 (inside below: a precaution, not a proven rule: test 7 v3 ran with its window on 79 and the stock height).
+Which columns a half of the picture hands on (2027-01-02): a picture is worked on in two halves, a left and a right record. Each half hands its columns on from number +0x55e to
+number +0x562, and every stage behind it waits for +0x62e + 1 = +0x6b0 of them: +0x562 - +0x55e + 1 = +0x62e + 1 = +0x6b0 in all movie records of both bodies (check_stock).
+  - so +0x55e is a COLUMN: 0 in the left half, 16 or 32 in the right one, the overlap of the two. The builders took it for the stage's first ROW rounded up to 16, because the four
+    records they fit their rules on obey that by chance, and moved it with the stage. Modes 0x7e0 and 0xaa0 both start on row 18 and have 32 and 16
+  - the right half then hands on fewer columns than are waited for, no picture is ever finished, and the camera core restarts itself: 832 of 1,280 in the bottom band up to v5
+    (test 5), 1,264 of 1,280 in ogsq and ogh2880 v3 and v4, whose stage starts on row 18. ogsq v2 and v5 start on the stock row 14, so the wrong rule gave the right 16
+  - this is what was left open on 2026-12-26: ogsq_a1m2_v4 obeyed every rule about rows and RESTARTED an A1 II, twice (kit 5.3), where v2 had recorded (kit 5.0) and v5 records
+    (kit 5.4). Every design with this fault that ran restarted its camera; none has run yet with the value put right, so a run is still the proof
+v5 is v2 with the window's start on 87 and nothing else. It keeps the stock 8 in the 16 margin fields where its frame has 6 (stock_margin below), and its window lies inside the rows
+Sony's own full-height modes read, 82 .. 5,889 (inside below: a precaution, not a proven rule: test 7 v3 ran with its window on 79 and the stock height).
 """
 import json
 import struct
@@ -77,14 +83,15 @@ MAGNIFIER = {"a1_400": ((0x348B0C, "22f00700"),),       # bic r0, r2, #7
 # what ran on a camera (evidence/a1/tester_*, evidence/a1m2/tester_*): design -> True = ran, False = restarted
 RAN = {"fhband_a1m2_v1": True, "ogsq_a1m2_v1": False, "ogbb_a1m2_v1": False, "ogm2_a1m2_v1": False, "fhband_a1m2_v2": True, "ogsq_a1m2_v2": True,
        "ogm2_a1m2_v2": False, "fhband_a1m2_v3": True, "ogsq_a1m2_v4": False, "ogsq_a1_v1": False, "ogbb0_a1_v1": True, "ogbb16_a1_v1": False,
-       "ogsq_a1m2_v5": True, "ogsq_a1_v5": True, "ogh2880_a1_v5": True}
+       "ogsq_a1m2_v5": True, "ogsq_a1_v5": True, "ogh2880_a1_v5": True, "ogh2880_a1_v6": True, "ogbb_a1_v1": False}
 # False = bands or a colour cast: fhband v1 every 30 rows (measured in the clip of 2026-11-26), ogbb0 "faint interlaced-looking lines" in live view
 # (2026-11-30), v2 every 4 rows with a strong blue cast, fhband v3 every 30 rows
 CLEAN = {"fhband_a1m2_v1": False, "ogbb0_a1_v1": False, "fhband_a1m2_v2": False, "ogsq_a1m2_v2": False, "fhband_a1m2_v3": False,
-         "ogsq_a1m2_v5": True, "ogsq_a1_v5": True, "ogh2880_a1_v5": True}
+         "ogsq_a1m2_v5": True, "ogsq_a1_v5": True, "ogh2880_a1_v5": True, "ogh2880_a1_v6": True}
 MAPS, MAP_WORDS, MAP_ROW, MAP_PERIOD = (0x948, 0x94C, 0x950), 0x958, 0x95E, 60           # the autofocus pixels' rows; the period in physical rows
 RECORD, RULE_FIELDS = 0xBB8, 268                        # a picture record's length; its pair's fields that follow a row count in all six stock settings
-OTHER_FAULT = {"ogm2_a1m2_v2", "ogsq_a1m2_v4"}          # restarted although no stage waits for a missing row: the mode swap has another fault, v4's is not known
+COL_FIRST, COL_LAST, COL_LAST_OUT, COL_OUT = 0x55E, 0x562, 0x62E, 0x6B0                  # of a half: the first and the last column it hands on; the last one and how many are waited for
+OTHER_FAULT = {"ogm2_a1m2_v2"}                          # restarted although no stage waits for a missing row or column: the mode swap has another fault, not known
 FULL_HEIGHT = {0x5000: 6, 0x5020: 3, 0xA000: 1}         # Sony's modes that read the whole height: physical rows per row sent
 SONY_ROWS = (82, 5889)                                  # the first and the last physical row any of them sends (check_stock)
 MARGIN_FIELDS = (0x036, 0x05A, 0x072, 0x0BA, 0x0D2, 0x0EA, 0x10A, 0x122)                 # of each half: the margin above the picture that v2, v3 and v5 leave at the stock 8
@@ -187,6 +194,9 @@ def check_stock(G):
                 assert all(x + period in rows for x in rows if x + 2 * period <= max(rows)), (hex(m), hex(a))
                 maps += 1
     assert len(row_field_rules(G)) == RULE_FIELDS
+    halves = {a for r in G.S.records(G.BUILD)[0].values() if len(r) >= 2 and r[0] != r[1] for a in r[:2] if im.u16(a + COL_OUT)}      # stills and the RAW pair leave +0x6b0 empty
+    for a in halves:
+        assert columns(im, a) == im.u16(a + COL_LAST_OUT) + 1 == im.u16(a + COL_OUT), hex(a)
     lay = LAYOUTS[G.BUILD]
     for a in lay["4K"]:
         for pair in G.PAIRS.values():
@@ -195,7 +205,25 @@ def check_stock(G):
     return {"columns with a picture window that obey 4B = rows + 2": on_b, "of them A = LC[4] - binning x lead - 4": on_a,
             "columns whose autofocus rows follow n": af, "movie records that count in these rows": recs,
             "maps of the autofocus pixels' rows with a period of 60 sensor rows": maps, "record fields that follow a row count": RULE_FIELDS,
+            "halves of a picture that hand on every column the next stages wait for": len(halves),
             "window and band starts on the 8-row step": sum(len(v) for v in starts.values())}
+
+
+def columns(im, rec):
+    """How many columns a half of the picture hands on."""
+    return im.u16(rec + COL_LAST) - im.u16(rec + COL_FIRST) + 1
+
+
+def column_faults(G, sites):
+    """The halves that hand on another number of columns than every stage behind them waits for. The pair for RAW output over HDMI names no number: it is held against the stock one."""
+    im, stock, out = Image(G, sites), Image(G), []
+    for p, pair in G.PAIRS.items():
+        for h, a in pair.items():
+            named = im.u16(a + COL_LAST_OUT) or im.u16(a + COL_OUT)
+            want = {im.u16(a + COL_LAST_OUT) + 1, im.u16(a + COL_OUT)} if named else {columns(stock, a)}
+            if want != {columns(im, a)}:
+                out.append("the %s half (modes %s) hands on %d of %s columns" % ({"L": "left", "R": "right"}[h], ", ".join(hex(m) for m in G.USES[p]), columns(im, a), " / ".join(map(str, sorted(want)))))
+    return out
 
 
 def interface_differs(im, rec, lay):
@@ -219,15 +247,28 @@ def map_rows(im, rec):
     return [s for s in out if s]
 
 
-def frame_facts(im, mode):
-    """The row counts of a mode's frame that a record field may follow alone (heights are left out: a squeezed picture changes how those relate)."""
+def frame_facts(im, mode, rows=None):
+    """The row counts of a mode's frame that a record field may follow alone (heights are left out: a squeezed picture changes how those relate). rows = those of stage_rows."""
     i = im.G.ids().index(mode)
     s0, s1 = im.row(im.G.S0, i), im.row(im.G.S1, i)
-    P, (black, lead, above, active, below, trail) = s1[9] + s1[13] + s1[15], s0[10:16]
+    P, (black, lead, above, active, below, trail) = s1[9] + s1[13] + s1[15], rows or s0[10:16]
     return {"lead": lead, "trail": trail, "margin above": above, "margin below": below, "lead + margin": lead + above, "margin + trail": below + trail,
             "lead + trail": lead + trail, "both margins": above + below, "black + lead": black + lead, "autofocus + black + lead": P + black + lead,
-            "sent": sum(s0[11:16]), "black + sent": sum(s0[10:16]), "stage rows to the last active one": above + active,
+            "sent": lead + above + active + below + trail, "black + sent": black + lead + above + active + below + trail, "stage rows to the last active one": above + active,
             "last stage row": above + active + below - 1, "first active": black + lead + above, "autofocus": P}
+
+
+def stage_rows(im, mode, pair):
+    """The frame as stream-0 would tell it if the records' stage were its own: (black, lead, above, active, below, trailing rows). For a stage of the stock size further down in a taller
+    frame (the bottom band); None for anything else."""
+    i = im.G.ids().index(mode)
+    s0, s1, own = im.row(im.G.S0, i), im.row(im.G.S1, i), Image(im.G).row(im.G.S0, i)
+    size, first = sum(own[12:15]), {im.u16(a + 0x2B6) for a in pair.values()}
+    lead = min(first) - (s1[9] + s1[13] + s1[15]) - s0[10]
+    trail = sum(s0[11:16]) - lead - size
+    if len(first) > 1 or {im.u16(a + 0x0E) for a in pair.values()} != {size} or sum(s0[12:15]) <= size or lead < 0 or trail < 0:
+        return None
+    return (s0[10], lead, *own[12:15], trail)
 
 
 _RULES = {}
@@ -256,13 +297,18 @@ def row_field_rules(G):
 
 
 def leftovers(G, sites, mode=0x8C0):
-    """Record fields that do not hold what the design's own frame asks for: [(half, offset, value, [wanted])]. None if the stage is not the frame's
-    (the bottom band, the mode swap)."""
+    """Record fields that do not hold what the design's own frame asks for, or the stage's place in it for the bottom band: [(half, offset, value, [wanted])]. None for the mode swap and
+    for a stage that is neither the frame's nor of the stock size."""
     im = Image(G, sites)
     f = frame_facts(im, mode)
     pair = G.PAIRS[next(p for p, modes in G.USES.items() if mode in modes)]
-    if im.window(im.column(G.ids().index(mode)))["mode"] != 0x14 or any(im.u16(a + 0x2B6) != f["autofocus + black + lead"] for a in pair.values()):
+    if im.window(im.column(G.ids().index(mode)))["mode"] != 0x14:
         return None
+    if any(im.u16(a + 0x2B6) != f["autofocus + black + lead"] for a in pair.values()):
+        own = stage_rows(im, mode, pair)
+        if own is None:
+            return None
+        f = frame_facts(im, mode, own)
     out, stock = [], Image(G)
     f0 = frame_facts(stock, mode)
     for (h, o), rules in sorted(row_field_rules(G).items()):
@@ -352,13 +398,15 @@ def only_stock_margin(G, left):
     return bool(left) and all(o in MARGIN_FIELDS and v == 8 for _, o, v, _ in left)
 
 
-def require(G, sites, modes, label="", old=False, raw_pair=True, stock_margin=False, inside=False):
+def require(G, sites, modes, label="", old=False, raw_pair=True, stock_margin=False, inside=False, all_columns=True):
     """For the builders, in every one of the modes: no stage may wait for a row the sensor does not send; the picture window starts on the sensor's 8-row
     step; the picture lies where its record places it on the maps of the autofocus pixels; no record field keeps another frame's row count; and the pair
     for RAW output over HDMI keeps its empty fields (raw_pair=False: not asked, for the mode swap, which fills them all). old = a design of 2026-12-24 or
     12-25, rebuilt as it was (only the first of these). stock_margin = v5 and v6, which keep the stock margin in the 16 fields v2 kept it in, and there only.
-    inside = the window must lie in the rows Sony's own modes read. Returns one mode's rows."""
+    inside = the window must lie in the rows Sony's own modes read. all_columns = each half of the picture hands on every column the stages behind it wait for (False only to
+    rebuild a design from before 2027-01-02 as it was). Returns one mode's rows."""
     r = None
+    assert not all_columns or not column_faults(G, sites), (label, column_faults(G, sites))
     for m in modes:
         r = rows_of(G, sites, m)
         assert not faults(r), (label, hex(m), faults(r))
@@ -384,12 +432,12 @@ def main():
         for f in sorted((ROOT / "modding/designs").glob("*.json")):
             if tag not in f.stem or not f.stem.startswith(("fhband", "og")) or f.stem.startswith(("ogfile", "ogfilesi")):
                 continue
-            r = rows_of(G, design_sites(f.stem))
-            bad, blue, left, full = faults(r), picture_faults(r), leftovers(G, design_sites(f.stem)), filled(G, design_sites(f.stem))
+            r, short = rows_of(G, design_sites(f.stem)), column_faults(G, design_sites(f.stem))
+            bad, blue, left, full = faults(r) + short[:1], picture_faults(r), leftovers(G, design_sites(f.stem)), filled(G, design_sites(f.stem))
             seen, clean = RAN.get(f.stem), CLEAN.get(f.stem)
             good = seen is None or f.stem in OTHER_FAULT or (seen == (not bad) and (clean is None or clean == (not blue)))
             agree = "" if seen is None else "   | camera: " + ("ran" if seen else "restarted") + ("" if clean is None else ", clean picture" if clean else ", bands or a colour cast")
-            agree += "" if seen is None else " (another fault than missing rows)" if f.stem in OTHER_FAULT else " = as the rules say" if good else "  !! THE RULES SAY OTHERWISE"
+            agree += "" if seen is None else " (another fault than missing rows or columns)" if f.stem in OTHER_FAULT else " = as the rules say" if good else "  !! THE RULES SAY OTHERWISE"
             ok &= good
             blue = blue + outside(r)
             left_text = [] if not left else ["%d margin fields kept at the stock 8 on purpose, as in v2" % len(left)] if f.stem.endswith(("_v5", "_v6")) and only_stock_margin(G, left) else \

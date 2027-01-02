@@ -1,4 +1,4 @@
-# Sony A1 (ILCE-1) open gate test kit 0.15 — firmware 4.00
+# Sony A1 (ILCE-1) open gate test kit 0.16 — firmware 4.00
 
 **It records the whole 3:2 picture, at 24p, 30p and 60p.** Two A1s have made clean **3840 x 2560 clips of the whole 3:2 sensor** with this open gate, in full frame and without a
 restart: up to two minutes at 24p, 4½ minutes at 30p and 21 seconds at 60p (rrm30008, [issue 2](https://github.com/ArcaneLantern/a1-open-gate-test/issues/2), and hehemetaball-stack,
@@ -81,10 +81,8 @@ What would help most, in this order:
 1. **Autofocus:** AF-C on something that moves. A two-minute take with AF-C came out clean, but nobody has said yet whether the focus stays on the subject. Then a clip with SteadyShot on.
 2. **60p in XAVC S-I 4K.** It came out clean on an A1 II.
 3. **25p on a PAL camera,** [applied on Movie](#on-a-pal-camera): 10 to 20 seconds in XAVC S 4K or XAVC S-I 4K. Then 50p.
-4. **`open_gate_apply_real_rows`:** 10 seconds of a scene, and the same scene with the plain `open_gate_apply`. Both should show the same picture in the same shape, this one with a little more vertical detail.
-   It is [corrected in this kit](#what-kit-015-changes), and has not run on a camera in this form.
-5. **A long take:** ten minutes or more.
-6. **Playback** of ONE clip on the camera.
+4. **A long take:** ten minutes or more.
+5. **Playback** of ONE clip on the camera.
 
 On an A1 II a clip with SteadyShot on came out clean, too, and the owner of another one reports that a native lens's autofocus works well with the open gate.
 
@@ -112,7 +110,18 @@ picture than the camera then sends. So before you apply, set in the camera's men
 
 If the camera went to sleep all the same, or was switched off: unplug USB, take the battery out for 10 seconds, switch on, and apply again.
 
-## What kit 0.15 changes
+## What kit 0.16 changes
+
+The open gate itself does not change: `open_gate_apply`, its options for 30p and 60p, and `open_gate_apply_real_rows` send the same values and the same program files as in kit 0.15, so what has run with that one holds for this one too.
+
+- **Test 5 is corrected.** Until kit 0.15 it had a fault of ours that restarts any camera, so it could not have told us anything. The camera makes each picture in two halves, left and right.
+  One number names the first column that the right half hands over, and our builder had taken it for a row. In test 5, which takes its picture from further down, the right half then handed over only 832 of its 1,280 columns.
+  Such a picture is never finished, and after 11 of them the camera restarts by itself. We found it in the A1's own code and tables, read and run on a PC. The corrected test has not run on a camera yet.
+- **That is also the most likely reason for the two restarts of kit 0.11's values on an A1 II** ([below](#how-it-got-here)): there, 16 columns were missing. Every open gate since kit 0.12 has the camera's own number, and our builder now checks
+  it in every version.
+- **`open_gate_apply_real_rows` has recorded in the right shape** (hehemetaball-stack, [issue 5](https://github.com/ArcaneLantern/a1-open-gate-test/issues/5)), and it shows no more detail than the plain open gate. So the plain one stays the one to use.
+
+## What kit 0.15 changed
 
 The open gate itself does not change: `open_gate_apply` and its options for 30p and 60p send the same values and the same program files as in kit 0.14, so what has run with that one holds for this one too.
 
@@ -120,7 +129,7 @@ The open gate itself does not change: `open_gate_apply` and its options for 30p 
   images. marcusguacamole found this on an A1 II.
 - **The kit now warns of [the freeze](#what-can-freeze-the-camera).** The launchers, the window and the app name the frame rates and formats that your choice does not set up, right before you confirm and again at the end.
 - **`open_gate_apply_real_rows` is corrected.** In kit 0.14 it had a fault of ours: from the taller picture the camera took only the middle 2,430 of the 2,880 rows for the file. That is the normal 16:9 picture, 1.185 times too tall.
-  Now it takes all of them, like the plain open gate. We found it in the A1's own code, run on a PC. The corrected version has not run on a camera yet.
+  Now it takes all of them, like the plain open gate. We found it in the A1's own code, run on a PC. It has [recorded in the right shape](#what-has-run-on-an-a1-so-far) since.
 - **The A1's controls have their right names.** The kit spoke of a Still/Movie/S&Q switch. That is the A1 II's: on an A1, Movie is a position of the mode dial.
 - **Without the XAVC S-I step** (`--no-si`, or its switch in the app) the kit no longer tells you to record in XAVC S-I 4K.
 - **What has run on a camera is up to date.** The launchers still said that 30p and 60p had not.
@@ -163,7 +172,7 @@ missing rows restarts the camera. Since kit 0.8 the kit switches the picture's w
 **Kit 0.12 went back to the open gate that had recorded, with one change.** An A1 II recorded with the values of kit 0.8. With those of kit 0.11 the live
 picture of the same camera broke up and it restarted, twice (jacky5ting-ops).
 Between the two we had changed the first row of the sensor's window, the margins around the picture and some of the picture
-settings. So these runs cannot say which of the changes restarts the camera, and making them all at once was a mistake of ours. Kit 0.12 took kit
+settings. So these runs cannot say which of the changes restarts the camera, and making them all at once was a mistake of ours. (Since kit 0.16 we know the most likely one: [missing columns](#what-kit-016-changes).) Kit 0.12 took kit
 0.8's open gate again and moved only the window's first row, from 83 to 87, with the settings that name this row. With these values the A1 II records
 clean, and an A1 does too.
 
@@ -202,7 +211,8 @@ found the first and the last of these on an A1 II.
 | 28 December | **kit 0.13, `open_gate_apply`** (rrm30008, [issue 2](https://github.com/ArcaneLantern/a1-open-gate-test/issues/2)) | all six steps DONE; **a clean 3840 x 2560 clip of the whole 3:2 picture** (XAVC HS 4K, 23.98p, 10-bit 4:2:2, 9 seconds), **no restart**; every place still in its place afterwards |
 | 28 December | **kit 0.14**, `open_gate_apply` and `open_gate_apply_rate30` (hehemetaball-stack, [issue 3](https://github.com/ArcaneLantern/a1-open-gate-test/issues/3)) | **clean 3840 x 2560 clips, no restart**: 24p in XAVC HS 4K, 30p in XAVC S 4K and XAVC S-I 4K, the longest 4:32 minutes. With the lens cap on, [bright dots](#bright-dots-in-dark-pictures) |
 | 29 December | **kit 0.14**, `open_gate_apply`, `open_gate_apply_rate30` and `open_gate_apply_rate60` (rrm30008, [issue 2](https://github.com/ArcaneLantern/a1-open-gate-test/issues/2)) | **clean 3840 x 2560 clips, no restart**: two minutes at 24p with AF-C, 30p in XAVC S 4K (10-bit 4:2:2), 60p in XAVC HS 4K (10-bit 4:2:0). In XAVC HS 4K at 60p with 10-bit 4:2:2 [**the camera froze**](#what-can-freeze-the-camera) until the battery was out |
-| 30 December | kit 0.14, `open_gate_apply_real_rows` at 24p (hehemetaball-stack, [issue 5](https://github.com/ArcaneLantern/a1-open-gate-test/issues/5)) | 3840 x 2560 in XAVC S 4K for six seconds, no restart; every place still in its place afterwards. The picture must have been 1.185 times too tall: a fault of this version, [corrected in kit 0.15](#what-kit-015-changes) |
+| 30 December | kit 0.14, `open_gate_apply_real_rows` at 24p (hehemetaball-stack, [issue 5](https://github.com/ArcaneLantern/a1-open-gate-test/issues/5)) | 3840 x 2560 in XAVC S 4K for six seconds, no restart; every place still in its place afterwards. The picture was 1.18 to 1.19 times too tall, as they measured later: a fault of this version, [corrected in kit 0.15](#what-kit-015-changed) |
+| 31 December | **kit 0.15**, `open_gate_apply_real_rows` at 24p (hehemetaball-stack, [issue 5](https://github.com/ArcaneLantern/a1-open-gate-test/issues/5)) | **3840 x 2560 in the right shape**, by their measurements: 11 seconds in XAVC S 4K, **no restart**, no bands, no colour cast; every place on the sensor side still in its place afterwards. No more vertical detail than with the plain `open_gate_apply`, not even at 3x magnification |
 
 ## Requirements
 
@@ -251,7 +261,7 @@ after that worked.
    a plain, bright surface: a wall or the sky.
 3. **`test5_bottom_band`, only if `open_gate_apply` restarted the camera.** It takes a normal-size picture from the bottom of the full-height
    frame. Compare the **bottom edge** with stock: **A)** a normal 16:9 picture framed about 9% **lower**, or **B)** a purple/black band and/or
-   a restart.
+   a restart. Use the one of kit 0.16 or later: before that, [a fault of ours](#what-kit-016-changes) made it restart any camera.
 4. **`test7_window`, only if the picture of `open_gate_apply` has bands or a colour cast.** It keeps the number of rows as it is and moves the
    picture up by 120 rows. Compare its clip with the stock clip:
    - **Clean, and the picture moved by about 5% of its height** (more of the scene at the top, less at the bottom): the window and the map are right.
@@ -263,8 +273,8 @@ after that worked.
 
 `check_readonly` only reads. Every launcher that applies something runs the same check by itself, so you only need it to see whether your
 camera is on the right firmware, or how much of the open gate is in place (its last lines, **WHAT THIS SAYS**). Five more launchers are for
-later: `open_gate_apply_rate30` and `open_gate_apply_rate60` ([30p, 60p and 50p](#30p-60p-and-50p)), `open_gate_apply_no_screen`, `open_gate_apply_real_rows` (the first scaler keeps all 2,880 rows; only after the plain apply has
-worked) and `open_gate_apply_no_meta` (the MP4 headers stay at 3840 x 2160).
+later: `open_gate_apply_rate30` and `open_gate_apply_rate60` ([30p, 60p and 50p](#30p-60p-and-50p)), `open_gate_apply_no_screen`, `open_gate_apply_real_rows` (the first scaler keeps all 2,880 rows; it has shown no more detail than
+the plain one) and `open_gate_apply_no_meta` (the MP4 headers stay at 3840 x 2160).
 
 ### The closing Movie check
 
@@ -328,7 +338,7 @@ There are two ways to that. `dump_info` says which one it was.
   with every write launcher as a button, two boxes (*Replug between steps*, *Skip the closing Movie check*), the extra options, Self-test
   and Dry run. It runs the same script as the launchers and asks its questions in dialogs; on macOS and Linux it asks for your password
   once per run. It needs a Python with Tk (python.org's installer has it). Not run with a camera yet; more in `desktop/README.md`.
-- **The Android app 0.15** (`android/A1-OpenGate.apk`) carries the scripts and libraries of kit 0.15 and runs them unchanged. Press
+- **The Android app 0.16** (`android/A1-OpenGate.apk`) carries the scripts and libraries of kit 0.16 and runs them unchanged. Press
   **Open gate** ([on a PAL camera](#on-a-pal-camera) with the mode dial on Movie). For 30p, 60p or 50p, choose that under *Frame rates* first. Test 5 is under *If the open gate restarts the camera*, Test 7 under *If its picture has bands or a colour cast*. *Self-test*,
   *Dry run*, *USB devices* and *Export logs* are under *Tools*. The earlier app has run on an A1; this version has not run on a phone yet.
 
@@ -365,7 +375,7 @@ them, and a pinned copy of Sony-PMCA-RE for the USB service login. `PORT_NOTES.m
 Safety rules the scripts keep: each library is checked against its pinned hash before it is sent; each step first compares the camera's
 bytes with the stock firmware's and writes nothing if anything differs; a step that fails half way puts back what it wrote; the camera's
 identity is checked by four code pages unique to A1 4.00. The builders refuse any design whose tables wait for more rows than the
-sensor's window sends.
+sensor's window sends, or for more columns than a half of the picture hands over.
 
 Licence: GPL-3.0 (see `LICENSE`). Use at your own risk.
 
@@ -383,6 +393,6 @@ If you use this work, or anything taken from it (code, designs, patch sites and 
 - keep the licence: a work based on this one stays GPL-3.0-only with the NOTICE terms, so it can't be relicensed (MIT, Apache or closed source);
 - don't use the name Arcane Lantern, or our contributors' names, to promote your work or in its name: "based on Arcane Lantern's work" with the link is the credit to give.
 
-Thank you to moonlitkat-beep (test runs on an A1), rrm30008 (the first clean 3:2 clip on an A1, with a stock clip beside it, the runs of kit 0.14 up to 60p, and finding the freeze), patrickronaghi (the tripod comparison on an A1 II), jacky5ting-ops (the runs of kits 5.0 to 5.6 on an A1 II, the first clean clips, the measured bands, the state after a sleep, four faults in the report, and asking for 60p), marcusguacamole (what a PAL camera needs, found on an A1 II), Maximapple (the start row, the sensor tables, telling a restart in the picture from one in a recording, the gap in the closing check), hehemetaball-stack (asking for 30p, and what it needs, the runs of kit 0.14, the first one with real rows, and measuring the bright dots), jeromykovatana (the reading of the camera's own stop), leogenot (macOS layer) and gsaintmartin (Linux layer). Sony-PMCA-RE (MIT, ma1co) is vendored in `windows/tools/third_party`. See NOTICE for every contribution and third-party licence.
+Thank you to moonlitkat-beep (test runs on an A1), rrm30008 (the first clean 3:2 clip on an A1, with a stock clip beside it, the runs of kit 0.14 up to 60p, and finding the freeze), patrickronaghi (the tripod comparison on an A1 II), jacky5ting-ops (the runs of kits 5.0 to 5.6 on an A1 II, the first clean clips, the measured bands, the state after a sleep, four faults in the report, and asking for 60p), marcusguacamole (what a PAL camera needs, found on an A1 II), Maximapple (the start row, the sensor tables, telling a restart in the picture from one in a recording, the gap in the closing check), hehemetaball-stack (asking for 30p, and what it needs, the runs of kits 0.14 and 0.15, comparing the real rows with the plain open gate, and measuring the bright dots), jeromykovatana (the reading of the camera's own stop), leogenot (macOS layer) and gsaintmartin (Linux layer). Sony-PMCA-RE (MIT, ma1co) is vendored in `windows/tools/third_party`. See NOTICE for every contribution and third-party licence.
 
 Contributors keep the copyright in their own contributions (see NOTICE). Not affiliated with Sony. This kit comes with ABSOLUTELY NO WARRANTY; patching a camera is at your own risk.

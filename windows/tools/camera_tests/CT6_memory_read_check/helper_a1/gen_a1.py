@@ -67,7 +67,7 @@ OPEN_GATE_COLUMN = 2
 WINDOW_CELLS = (("picture_on", 13), ("picture_start_lo", 3), ("picture_start_hi", 4), ("picture_rows4_lo", 5), ("picture_rows4_hi", 6),
                 ("autofocus_start", 8), ("autofocus_half_height", 9), ("autofocus_reg_0x5d", 18))
 TEST7 = "fhband_a1_v4"
-STOCK_RATIO = "ogbb_a1_v5"                           # its stored records = the open gate's without the vertical step 27/16 (+6, +7)
+STOCK_RATIO = "ogbb_a1_v6"                           # its stored records = the open gate's without the vertical step 27/16 (+6, +7)
 
 
 def c_bytes(b):

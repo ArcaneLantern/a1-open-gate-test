@@ -1,11 +1,11 @@
 # A1 4.00 open gate: port notes
 
-Status 2026-12-31, kit 0.15: **the open gate records the whole 3:2 picture on an A1.** With kit 0.13 an A1 made a clean 3840 x 2560 clip in full frame on
+Status 2027-01-02, kit 0.16: **the open gate records the whole 3:2 picture on an A1.** With kit 0.13 an A1 made a clean 3840 x 2560 clip in full frame on
 28 December 2026, without a restart (rrm30008, issue 2; [below](#the-first-clip-of-the-whole-picture-on-an-a1-2026-12-28)). Kit 0.14 has the same open gate, byte for byte
 (the designs and libraries of kit 0.12), and beside it the encoder side for more frame rates: [29.97p](#2997p-kit-014-2026-12-28) (M19 and J19, a second form of the two encoder steps) and
 [59.94p and 50p](#5994p-and-50p-kit-014-2026-12-28) (H19, one more step on top of those). Two A1s record with them at 29.97p and one at 59.94p ([what ran](#kit-014-on-two-a1s-2026-12-28-to-30)); nobody has reported 50p.
-Kit 0.15 leaves the open gate as it is. It corrects [the real rows](#real-rows-the-missing-ratio-kit-015-2026-12-31), and says [how a PAL camera has to stand](#a-pal-camera-apply-on-movie-kit-015-2026-12-31) and [what can freeze the camera](#what-can-freeze-the-camera-kit-015-2026-12-31).
-L5, L16, L19, M19, J19, H19, S16 and C19 work on an A1. R5 ran once, in its old form, for six seconds. I19 (XAVC S-I at 23.98p) was written, but nobody has recorded with it on an A1; on an A1 II it records. P16 and T5 have not run on an A1. An
+Kit 0.16 leaves the open gate as it is, and corrects [the columns of test 5](#the-columns-of-a-half-kit-016-2027-01-02). Kit 0.15 corrected [the real rows](#real-rows-the-missing-ratio-kit-015-2026-12-31), and since then the kit says [how a PAL camera has to stand](#a-pal-camera-apply-on-movie-kit-015-2026-12-31) and [what can freeze the camera](#what-can-freeze-the-camera-kit-015-2026-12-31).
+L5, L16, L19, M19, J19, H19, S16 and C19 work on an A1. So does R5 in the form of kit 0.15, for 11 seconds so far. I19 (XAVC S-I at 23.98p) was written, but nobody has recorded with it on an A1; on an A1 II it records. P16 and T5 have not run on an A1 in their present form. An
 A1 II, whose sensor tables are the same, ran these values on 26 and 28 December 2026 (its own kits 5.4 and 5.5): six clean 3840 x 2560 clips, one of them 3:02 minutes long, without a
 restart (jacky5ting-ops, issue 4 of the A1 II kit, which GitHub no longer shows). The versions before did not get that far on it: the values of kit 0.8 recorded with a blue cast and fine
 bands, those of kit 0.11 restarted the camera, twice. The design files keep the status line of the day they were built, "never run on a camera".
@@ -52,8 +52,8 @@ bodies (A1 and A1 II; the same tables):
   - *Kits 0.10 and 0.11* took the row margins of Sony's own cropped 2x2 mode 0x7e0 (6, 4, .., 4, 0) and band row 2, so LC [4] = 95 and the start was
     95 - 12 - 4 = 79. The 2,880 picture rows are the same sensor rows as before; the rows sent (3,189) and the read-out length stay too.
   - *On a camera:* test 7 on an A1 II started on 79 (jacky5ting-ops, 26 December 2026): no blue cast, and none of the bands of 8 sensor rows.
-  - *Kit 0.11's open gate* started on 79 too, and restarted that A1 II twice (jacky5ting-ops, the same day). Which of its changes does it is not known (the
-    table below).
+  - *Kit 0.11's open gate* started on 79 too, and restarted that A1 II twice (jacky5ting-ops, the same day). That row alone does not do it, as
+    test 7 shows. Most likely it was the 16 missing columns ([below](#the-columns-of-a-half-kit-016-2027-01-02)).
   - *Kit 0.12* takes kit 0.8's margins again and moves the band row alone, 0 -> 2: LC [4] = 95 and the start is 95 - 4 - 4 = 87. The places that name
     the row go with it: LC [4], crop [3], the geometry's band row and +0x95e of each record. The rows sent (3,189) and the read-out length stay. The
     picture lies two rows of the read-out lower than before. *On an A1 II:* two clean clips, no restart; the bands of 8 sensor rows are gone. *On an A1* (kit 0.13): the same.
@@ -68,43 +68,46 @@ bodies (A1 and A1 II; the same tables):
 - **Who waits:** the picture stage waits for the last row its picture record names, the autofocus stage for the last row of its layout. When a
   stage is still busy after 11 frames the camera core forces an exception ('S-Ele Refresh ng', pc 0x42b1ba) and the camera restarts.
 
-Counted this way, every result but one comes out right (`a1_rows.py`; rows per frame in the 4K modes):
+Counted this way, and with [the columns](#the-columns-of-a-half-kit-016-2027-01-02) beside the rows, every result comes out right (`a1_rows.py`; rows per frame in the 4K modes; what falls short is in bold):
 
-| Design | The sensor sends | The picture stage waits for | On a camera |
-|---|---|---|---|
-| stock | 2,725 | 2,725 | runs |
-| ladder, 0 rows lower (old `ogbb0_a1_v1`) | 2,745 | 2,745 | ran, twice |
-| ladder, 16 rows lower (old `ogbb16_a1_v1`) | 2,745 | 2,761 | restarted |
-| old open gate and old test 5 (`ogsq_a1_v1`, `ogbb_a1_v1`) | 2,745 | 3,193 | restarted |
-| kit 0.8, test 7 (`fhband_a1_v2`) | 2,725 | 2,725 | on an A1 II: recorded, blue and banded |
-| kit 0.8, open gate (`ogsq_a1_v2`) | 3,189 | 3,189 | on an A1 II: recorded 3840 x 2560, blue and banded |
-| kit 0.10, test 7 (`fhband_a1_v3`) | 2,725 | 2,725 | on an A1 II: recorded, no blue cast; bands every 30 rows, from the map |
-| kit 0.10, open gate, real rows, test 5 (`ogsq`, `ogh2880`, `ogbb_a1_v3`) | 3,189 | 3,189 | not run |
-| kit 0.11, open gate (`ogsq_a1_v4`) | 3,189 | 3,189 | on an A1 II: **restarted, twice: the row count does not explain this one** |
-| kit 0.11, real rows, test 5 (`ogh2880`, `ogbb_a1_v4`) | 3,189 | 3,189 | not run |
-| **kits 0.12 to 0.15, open gate** (`ogsq_a1_v5`) | 3,189 | 3,189 | **recorded 3840 x 2560, clean**: on two A1s and on an A1 II |
-| kits 0.12 to 0.14, real rows (`ogh2880_a1_v5`) | 3,189 | 3,189 | recorded once on an A1, 6 seconds (30 December), [too tall](#real-rows-the-missing-ratio-kit-015-2026-12-31) |
-| kit 0.15, real rows (`ogh2880_a1_v6`) | 3,189 | 3,189 | not run |
-| kits 0.12 to 0.15, test 5 (`ogbb_a1_v5`) | 3,189 | 3,189 | not run |
-| kits 0.11 to 0.15, test 7 (`fhband_a1_v4`) | 2,725 | 2,725 | not run |
+| Design | The sensor sends | The picture stage waits for | The right half hands on, of 1,280 columns | On a camera |
+|---|---|---|---|---|
+| stock | 2,725 | 2,725 | 1,280 | runs |
+| ladder, 0 rows lower (old `ogbb0_a1_v1`) | 2,745 | 2,745 | 1,280 | ran, twice |
+| ladder, 16 rows lower (old `ogbb16_a1_v1`) | 2,745 | **2,761** | **1,264** | restarted |
+| old open gate (`ogsq_a1_v1`) | 2,745 | **3,193** | 1,280 | restarted |
+| old test 5 (`ogbb_a1_v1`) | 2,745 | **3,193** | **832** | restarted |
+| kit 0.8, test 7 (`fhband_a1_v2`) | 2,725 | 2,725 | 1,280 | on an A1 II: recorded, blue and banded |
+| kit 0.8, open gate (`ogsq_a1_v2`) | 3,189 | 3,189 | 1,280 | on an A1 II: recorded 3840 x 2560, blue and banded |
+| kit 0.10, test 7 (`fhband_a1_v3`) | 2,725 | 2,725 | 1,280 | on an A1 II: recorded, no blue cast; bands every 30 rows, from the map |
+| kit 0.10, open gate and real rows (`ogsq`, `ogh2880_a1_v3`) | 3,189 | 3,189 | **1,264** | not run |
+| kit 0.11, open gate (`ogsq_a1_v4`) | 3,189 | 3,189 | **1,264** | on an A1 II: **restarted, twice** |
+| kit 0.11, real rows (`ogh2880_a1_v4`) | 3,189 | 3,189 | **1,264** | not run |
+| kits 0.8 to 0.15, test 5 (`ogbb_a1_v2` to `_v5`) | 3,189 | 3,189 | **832** | not run |
+| **kits 0.12 to 0.16, open gate** (`ogsq_a1_v5`) | 3,189 | 3,189 | 1,280 | **recorded 3840 x 2560, clean**: on two A1s and on an A1 II |
+| kits 0.12 to 0.14, real rows (`ogh2880_a1_v5`) | 3,189 | 3,189 | 1,280 | recorded once on an A1, 6 seconds (30 December), [too tall](#real-rows-the-missing-ratio-kit-015-2026-12-31) |
+| kits 0.15 and 0.16, real rows (`ogh2880_a1_v6`) | 3,189 | 3,189 | 1,280 | recorded once on an A1, 11 seconds (31 December), [in the right shape](#real-rows-the-missing-ratio-kit-015-2026-12-31) |
+| kit 0.16, test 5 (`ogbb_a1_v6`) | 3,189 | 3,189 | 1,280 | not run |
+| kits 0.11 to 0.16, test 7 (`fhband_a1_v4`) | 2,725 | 2,725 | 1,280 | not run |
 
 The autofocus stage waits for 2,725 rows in every one of them. The builders now refuse a design in which a stage waits for more rows than
 the sensor sends, whose window starts off the step of 8, whose picture lies where its map does not
-fit, or whose records keep another frame's row count.
+fit, whose records keep another frame's row count, or in which a half does not hand on exactly the columns that its later stages wait for (since kit 0.16).
 
 - **The version that recorded in blue, the one that restarted, and the one that records clean, all on an A1 II** (24p and 25p full-frame 4K; the other steps are the same library files in all three):
 
-| | kit 0.8 (v2), recorded, blue | kit 0.11 (v4), restarted | kits 0.12 to 0.15 (v5), clean |
+| | kit 0.8 (v2), recorded, blue | kit 0.11 (v4), restarted | kits 0.12 to 0.16 (v5), clean |
 |---|---|---|---|
 | first row of the window; rows it covers | 83; 83 to 5874 | 79; 79 to 5870 | 87; 87 to 5878 |
 | lead, margin above, margin below, trail (stream-0 [11], [12], [14], [15]) | 2, 6, 6, 0 | 6, 4, 4, 0 | 2, 6, 6, 0 |
 | stage rows; spare rows behind the first scaler | 2,892; 4 + 4 | 2,888; 2 + 2 | 2,892; 4 + 4 |
 | the 16 margin fields of each record pair (below) | 8, as stock | 4 | 8, as stock |
 | band row: crop [3], geometry, record +0x95e | 0 | 2 | 2 |
+| first column of the right half (record +0x55e); columns it hands on, of 1,280 | 16; 1,280 | **32; 1,264** | 16; 1,280 |
 | 98 row fields of the RAW output pair (below) | filled | empty, as stock | empty, as stock |
 
-Sony's own modes read rows 82 to 5889. Kit 0.11's window started above those, and it had fewer spare rows; neither is shown to be the reason, and test 7
-of kit 0.10 started on 79 without a restart (with the stock number of rows).
+Sony's own modes read rows 82 to 5889. Kit 0.11's window started above those, and it had fewer spare rows; test 7
+of kit 0.10 started on 79 without a restart (with the stock number of rows). The most likely reason is [the columns](#the-columns-of-a-half-kit-016-2027-01-02).
 
 - **Two things in the picture records (`a1_rows.py`).** 268 fields of a record pair follow one of the frame's row counts by the same rule in all six stock
   movie settings, and the builders check every one. 16 of them name the margin above the picture. Kits 0.8 and 0.10 left them at the stock 8, where
@@ -119,7 +122,7 @@ of kit 0.10 started on 79 without a restart (with the stock number of rows).
 |---|---|---|
 | L5 / L6 | `ogsq_a1_v5` | register matrix column 2 (sensor mode 0x14, 2x2 binning; used by the four FF 4K drive modes 0x820, 0x2820, 0x8c0, 0x28c0 only): the picture window at full height and the autofocus rows with it (8 cells); six table spans; four picture records (first stage 4332 x 2892, squeezed by the first scaler into the stock 4320 x 2430 front end); four stored records with the sampling ratio 27/32, NTSC and PAL forms |
 | R5 / R6 | `ogh2880_a1_v6` | the same window; the first scaler keeps all 2,880 rows; the stored records have the ratio of L5 ([why](#real-rows-the-missing-ratio-kit-015-2026-12-31)) |
-| T5 / T6 | `ogbb_a1_v5` | diagnostic (test 5, if the open gate restarts the camera): the same window; the stock-size picture taken 444 rows further down, so that its last row is the last one the sensor sends |
+| T5 / T6 | `ogbb_a1_v6` | diagnostic (test 5, if the open gate restarts the camera): the same window; the stock-size picture taken 444 rows further down, so that its last row is the last one the sensor sends ([corrected in kit 0.16](#the-columns-of-a-half-kit-016-2027-01-02)) |
 | P16 / P17 | `fhband_a1_v4` | diagnostic (test 7, if the open gate's picture has bands or a colour cast): only the picture window, on, from row 287 = 527 - 240, 613 x 4 rows: as many as stock, 120 rows of the picture (4.9 %) further up (4 matrix cells; the first row's high byte is the stock one) |
 | L16 / L17 | `outsz2560_a1_v1` | one word of the movie size table (0x14b774c): 3840x2160 -> 3840x2560 |
 | L19 / L20, N19 | `ogfile2560_hs_s_a1_v2` / `_v1` | 101 av-cam sites + 4 libmpr rows (XAVC HS 4K and XAVC S 4K encode at 2560 rows), v2 also the two MP4 header heights |
@@ -145,7 +148,7 @@ does not, but only RAW output over HDMI needs that). No resize-override step: th
 - Resize set-up emulated: first scaler 4320x2430 (the records'), output 3840x2560 in all four modes. The A1 II's own set-up gave the same on a camera.
 - The part of the picture that goes into the file, for every version ([real rows](#real-rows-the-missing-ratio-kit-015-2026-12-31)), and what a change between 50 and 60 Hz leaves of each sensor step ([PAL](#a-pal-camera-apply-on-movie-kit-015-2026-12-31)).
 - Screen: 82 emulated cases of the C3 routine, 20 of the A1's own display code.
-- Helper libraries: 226 emulated write cases (apply, repeat, put back, wrong guard, lost write, other cameras' kits refused), 40 read
+- Helper libraries: 227 emulated write cases (apply, repeat, put back, wrong guard, lost write, other cameras' kits refused), 40 read
   cases with 4 foreign kits; runner self-tests and every launcher's dry run from the published tree; Linux takeover tests in WSL.
 - The restart check: read back on 34 saved dumps from both bodies, with the restarts and their times as found by hand.
 
@@ -201,7 +204,7 @@ view 4320x2430 -> 3840x2560.
 - **The format that the kit leaves out freezes the camera** (rrm30008): XAVC HS 4K at 59.94p with 4:2:2 10-bit. The recording stayed at 0:00. After Stop the card light kept blinking, and the menu and USB did not
   answer until the battery was out for 10 seconds. The camera did not restart.
 - **Real rows, R5** (hehemetaball-stack, issue 5): XAVC S 4K at 23.98p, 144 pictures. No restart, all 22 places still in place; resize view 4320x2880 -> 3840x2560, drive mode 0x8c0.
-  Its picture must have been 1.185 times too tall: [a fault of that version](#real-rows-the-missing-ratio-kit-015-2026-12-31).
+  Its picture was 1.18 to 1.19 times too tall: [a fault of that version](#real-rows-the-missing-ratio-kit-015-2026-12-31). The corrected form ran there a day later, with kit 0.15.
 - **Bright dots** (hehemetaball-stack, issue 4): lens cap on, S-Log3, ISO 4000, 29.97p. In the mean of 31 pictures 1,857 pixels are more than 20 of 1023 above black, in a stock clip 2. They lie all over the picture, not only in
   the added rows. The cause, from the A1's own code in emulation: the open gate still takes the list of faulty pixels that is made for the 16:9 picture. In the left half its corrections land 222 rows too high, and in the right
   half they are wrong too. No step of this kit touches that.
@@ -301,8 +304,42 @@ elsewhere, and stays 3840 x 2560.
 
 - **How it was checked:** `modding/a1/emu_fit_rows_a1.py` runs the camera's own set-up and its own calculation on the records of each version, NTSC and PAL. Where a tester's dump holds the camera's result
   (ten words at 0x14ccc10), it is the same: in a dump of the open gate.
-- **On a camera:** the old form ran once (hehemetaball-stack ran it for six seconds, issue 5). No restart, every place in place; its shape went unnoticed, by us as well. The new form has not run.
+- **On a camera:** one A1 ran both forms at 23.98p in XAVC S 4K, set to NTSC (hehemetaball-stack, issue 5; their measurements, no clip was sent). *The old one,* on 30 December for six seconds: no restart, every place in place; the shape went
+  unnoticed that day, by us as well. Measured later, it was 1.18 to 1.19 times too tall. *The new one,* on 31 December for 11 seconds: 264 pictures, no restart, all 22 places in place, no bands, no colour cast. Its shape agrees with a clip of L5 from
+  the same position to about 0.01 %, and the camera's own data say 4320 x 2880 of 4320 x 2880.
+- **No more detail than L5:** not at 3x magnification, and not in the mean of 64 pictures either. That is one indoor scene with one lens (FE 28mm F2), so not the last word, but L5 stays the one to use. Nobody has reported long takes, 29.97p, 59.94p, XAVC HS or
+  XAVC S-I with R5.
 - **What changed:** the design, and the libraries of R5 and R6. Two bytes in each of the four stored records are new. Every other library is the file of kit 0.14.
+
+## The columns of a half (kit 0.16, 2027-01-02)
+
+A fault of ours in test 5, found while comparing the versions that restarted a camera with those that run. The camera makes each picture in two halves, left and right, and each half has a picture record of its own. In the 4K modes:
+
+| Place in the record | What it holds | Left half | Right half |
+|---|---|---|---|
+| +0x55e | the first column that the half hands on | 0 | 16: the halves overlap |
+| +0x562 | the last one | 1,183 | 1,295 |
+| +0x62e | the last column that the later stages wait for, counted from 0 | 1,183 | 1,279 |
+| +0x6b0 | how many they wait for | 1,184 | 1,280 |
+
+So (+0x562) - (+0x55e) + 1 = (+0x62e) + 1 = (+0x6b0). That holds in all 140 halves of Sony's own movie modes that we read, on 13 cameras. Our builder had taken +0x55e for a row: the one on which the first stage starts, rounded up to a
+multiple of 16. That fits the four records it was fitted on, and gives the right 16 for a stage that starts on row 14, as in stock. It is no rule: in this camera's own mode 0xaa0 the stage starts on row 18, and the column is 16. Our check against the
+other modes should have shown that, but it left out every rule with a rounding in it.
+
+| Version | The first stage starts on row | +0x55e, right half | Columns handed on, of 1,280 | On a camera |
+|---|---|---|---|---|
+| stock, the open gate (L5), real rows (R5), test 7 | 14 | 16 | 1,280 | run |
+| kit 0.11's open gate (`ogsq_a1_v4`) | 18 | **32** | **1,264** | on an A1 II: restarted, twice |
+| test 5 until kit 0.15 (`ogbb_a1_v1` to `_v5`) | 458 (v1: 464) | **464** | **832** | v1 restarted; v2 to v5 not run |
+| test 5 since kit 0.16 (`ogbb_a1_v6`) | 458 | 16 | 1,280 | not run |
+
+- **What happens then:** the later stages wait for columns that never come, so the picture is never finished. After 11 frames the camera core stops on purpose, and the camera restarts. Missing rows end the same way.
+- **What speaks for it:** the first kits' open gate had every column and too few rows, kit 0.11's every row and too few columns. Both restarted the camera. All 12 runs of our versions with too few columns, on both bodies, ended in a restart (ten of them had too
+  few rows as well). Before two of those restarts the dark screen of an A1 showed something on the right: two vertical bars (test 5) and two grey lines (the ladder's rung 16).
+- **What it does not show:** no run has had this number changed alone. So it is the most likely reason for kit 0.11's restarts, not a proven one. What neither rows nor columns explain is the restart of the A1 II kit's mode swap (its test 6).
+- **What changed in kit 0.16:** the design, and the libraries of T5 and T6. In the right-hand record of the 4K pair, and in that of the pair for RAW output (672 of 1,120 columns before), +0x55e stays the camera's own: two bytes in each. Every other library is
+  the file of kit 0.15. The builder now checks the columns of both halves in every design (`columns()` in `modding/a1/a1_rows.py`), and its rounded rules against every movie mode.
+- **How it was checked:** the rows, the columns, the sensor registers and the part of the picture that goes into the file, each from the camera's own tables or code, NTSC and PAL. Test 5 passes all of them, and has not run on a camera.
 
 ## The end of an apply, and ten lines less (kit 0.14, 2026-12-28)
 
